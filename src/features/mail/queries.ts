@@ -1,18 +1,31 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/ipc";
-import type { Folder, Mailbox, ThreadSummary } from "@/lib/types";
+import type { Folder, Mailbox, ThreadDetail, ThreadPage, ThreadSummary } from "@/lib/types";
+import { displayOrder, type ListFilter } from "./sections";
 
 export const PAGE_SIZE = 50;
 
 export const threadsKey = (mailbox: Mailbox) => ["threads", mailbox] as const;
 export const threadKey = (threadId: number) => ["thread", threadId] as const;
 
-export function useFolders() {
-  return useQuery({ queryKey: ["folders"], queryFn: api.mail.folders, staleTime: 15_000 });
+/** The newest message of a thread whose detail is already loaded (the open thread's is). */
+export function latestCachedMessage(qc: QueryClient, threadId: number): number | null {
+  const hit = qc.getQueriesData<ThreadDetail>({ queryKey: threadKey(threadId) }).find(([, d]) => d?.messages?.length);
+  const msgs = hit?.[1]?.messages;
+  return msgs ? msgs[msgs.length - 1].id : null;
 }
 
-export function useThreads(mailbox: Mailbox) {
+export function useFolders() {
+  return useQuery({
+    queryKey: ["folders"],
+    queryFn: api.mail.folders,
+    staleTime: 15_000,
+  });
+}
+
+export function useThreads(mailbox: Mailbox, enabled = true) {
   return useInfiniteQuery({
+    enabled,
     queryKey: threadsKey(mailbox),
     queryFn: ({ pageParam }) => api.mail.threads(mailbox, pageParam, PAGE_SIZE),
     initialPageParam: 0,
@@ -104,4 +117,24 @@ export function mailboxAccount(mailbox: Mailbox, folders: Folder[] | undefined):
 
 export function sameMailbox(a: Mailbox, b: Mailbox): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+export const PINS_MAILBOX: Mailbox = { kind: "pins" };
+
+/** The Pins mailbox's threads that belong on an inbox's shelf: all of them, or one account's. */
+export function shelfPins(mailbox: Mailbox, pins: ThreadSummary[]): ThreadSummary[] {
+  return mailbox.kind === "accountRole" ? pins.filter((t) => t.accountId === mailbox.accountId) : pins;
+}
+
+/** The loaded threads of a mailbox in display order (shelf first), as keyboard and actions see them. */
+export function listedThreads(
+  qc: QueryClient,
+  mailbox: Mailbox,
+  filter: ListFilter,
+  keepId: number | null,
+): ThreadSummary[] {
+  const pages = (m: Mailbox) => qc.getQueryData<InfiniteData<ThreadPage, number>>(threadsKey(m))?.pages;
+  const lift = isInboxLike(mailbox);
+  const pins = lift ? shelfPins(mailbox, flattenThreads(pages(PINS_MAILBOX))) : [];
+  return displayOrder(flattenThreads(pages(mailbox)), lift, filter, keepId, pins);
 }

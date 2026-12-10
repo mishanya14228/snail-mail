@@ -3,8 +3,7 @@ import { useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/r
 import { api, errorMessage } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 import type { MailAction, Mailbox, ThreadPage, ThreadSummary } from "@/lib/types";
-import { flattenThreads, isInboxLike, threadsKey } from "./queries";
-import { displayOrder } from "./sections";
+import { listedThreads, threadsKey } from "./queries";
 import { useMail } from "./store";
 
 type Pages = InfiniteData<ThreadPage, number>;
@@ -50,14 +49,28 @@ function describe(action: MailAction, count: number): string | null {
 function patchSummaries(qc: QueryClient, ids: Set<number>, patch: (t: ThreadSummary) => ThreadSummary) {
   qc.setQueriesData<Pages>({ queryKey: ["threads"] }, (data) =>
     data
-      ? { ...data, pages: data.pages.map((p) => ({ ...p, threads: p.threads.map((t) => (ids.has(t.id) ? patch(t) : t)) })) }
+      ? {
+          ...data,
+          pages: data.pages.map((p) => ({
+            ...p,
+            threads: p.threads.map((t) => (ids.has(t.id) ? patch(t) : t)),
+          })),
+        }
       : data,
   );
 }
 
 function removeFromList(qc: QueryClient, mailbox: Mailbox, ids: Set<number>) {
   qc.setQueryData<Pages>(threadsKey(mailbox), (data) =>
-    data ? { ...data, pages: data.pages.map((p) => ({ ...p, threads: p.threads.filter((t) => !ids.has(t.id)) })) } : data,
+    data
+      ? {
+          ...data,
+          pages: data.pages.map((p) => ({
+            ...p,
+            threads: p.threads.filter((t) => !ids.has(t.id)),
+          })),
+        }
+      : data,
   );
 }
 
@@ -102,13 +115,17 @@ export function useMailActions() {
       const ids = new Set(threadIds);
 
       if (removesFrom(action, mailbox)) {
-        const list = displayOrder(flattenThreads(qc.getQueryData<Pages>(threadsKey(mailbox))?.pages), isInboxLike(mailbox));
+        const list = listedThreads(qc, mailbox, useMail.getState().listFilter, selectedThreadId);
         const next = nextSelection(list, ids, selectedThreadId);
         removeFromList(qc, mailbox, ids);
         if (next !== selectedThreadId) selectThread(next);
       }
       if (action.kind === "markRead") patchSummaries(qc, ids, (t) => ({ ...t, unreadCount: 0 }));
-      if (action.kind === "markUnread") patchSummaries(qc, ids, (t) => ({ ...t, unreadCount: Math.max(1, t.unreadCount) }));
+      if (action.kind === "markUnread")
+        patchSummaries(qc, ids, (t) => ({
+          ...t,
+          unreadCount: Math.max(1, t.unreadCount),
+        }));
       if (action.kind === "pin") patchSummaries(qc, ids, (t) => ({ ...t, flagged: true }));
       if (action.kind === "unpin") patchSummaries(qc, ids, (t) => ({ ...t, flagged: false }));
       useMail.getState().clearChecked();
@@ -145,7 +162,10 @@ export function useMailActions() {
   /** Marks a thread read in the list without a toast (used when it is opened). */
   const markReadQuietly = useCallback(
     async (threadId: number) => {
-      patchSummaries(qc, new Set([threadId]), (t) => ({ ...t, unreadCount: 0 }));
+      patchSummaries(qc, new Set([threadId]), (t) => ({
+        ...t,
+        unreadCount: 0,
+      }));
       try {
         await api.mail.action([threadId], { kind: "markRead" }, useUi.getState().mailbox);
       } finally {

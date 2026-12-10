@@ -1,18 +1,17 @@
 import { useEffect, useMemo } from "react";
-import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePaletteCommands, type PaletteCommand } from "@/lib/commands";
 import { CommandPalette } from "@/features/command/CommandPalette";
 import { useHotkeys } from "@/lib/hotkeys";
 import { useAccounts } from "@/lib/queries";
 import { NoAccounts } from "@/features/settings/NoAccounts";
 import { useUi } from "@/lib/store";
-import type { ThreadDetail, ThreadPage, ThreadSummary } from "@/lib/types";
+import type { ThreadDetail, ThreadSummary } from "@/lib/types";
 import { useMailActions } from "./actions";
 import { Composer } from "./Composer";
 import { openComposer, openReply, useComposer } from "./compose";
-import { flattenThreads, isInboxLike, threadsKey } from "./queries";
+import { latestCachedMessage, listedThreads } from "./queries";
 import { ReadingPane } from "./ReadingPane";
-import { displayOrder } from "./sections";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { useMail } from "./store";
 import { ThreadList } from "./ThreadList";
@@ -35,8 +34,7 @@ function useMailHotkeys() {
 
   const list = (): ThreadSummary[] => {
     const { mailbox } = useUi.getState();
-    const data = qc.getQueryData<InfiniteData<ThreadPage, number>>(threadsKey(mailbox));
-    return displayOrder(flattenThreads(data?.pages), isInboxLike(mailbox));
+    return listedThreads(qc, mailbox, useMail.getState().listFilter, useUi.getState().selectedThreadId);
   };
   const targets = (): number[] => {
     const checked = useMail.getState().checked;
@@ -49,16 +47,14 @@ function useMailHotkeys() {
     if (threads.length === 0) return;
     const sel = useUi.getState().selectedThreadId;
     const idx = threads.findIndex((t) => t.id === sel);
-    const next = idx < 0 ? (delta > 0 ? 0 : threads.length - 1) : Math.min(threads.length - 1, Math.max(0, idx + delta));
+    const next =
+      idx < 0 ? (delta > 0 ? 0 : threads.length - 1) : Math.min(threads.length - 1, Math.max(0, idx + delta));
     useMail.getState().clearChecked();
     useUi.getState().selectThread(threads[next].id);
   };
   const latestMessage = (): number | null => {
     const sel = useUi.getState().selectedThreadId;
-    if (sel === null) return null;
-    const hit = qc.getQueriesData<ThreadDetail>({ queryKey: ["thread", sel] }).find(([, d]) => d?.messages?.length);
-    const msgs = hit?.[1]?.messages;
-    return msgs ? msgs[msgs.length - 1].id : null;
+    return sel === null ? null : latestCachedMessage(qc, sel);
   };
   const reply = (mode: ReplyMode) => {
     const id = latestMessage();
@@ -139,9 +135,16 @@ function useThreadCommands() {
   const commands = useMemo<PaletteCommand[]>(() => {
     if (selected === null) return [];
     const flagged = () =>
-      qc.getQueriesData<ThreadDetail>({ queryKey: ["thread", selected] }).find(([, d]) => d?.thread)?.[1]?.thread.flagged ?? false;
+      qc.getQueriesData<ThreadDetail>({ queryKey: ["thread", selected] }).find(([, d]) => d?.thread)?.[1]?.thread
+        .flagged ?? false;
     return [
-      { id: "thread-done", group: "Conversation", title: "Mark as done", shortcut: "E", run: () => act([selected], { kind: "done" }) },
+      {
+        id: "thread-done",
+        group: "Conversation",
+        title: "Mark as done",
+        shortcut: "E",
+        run: () => act([selected], { kind: "done" }),
+      },
       {
         id: "thread-pin",
         group: "Conversation",
@@ -150,9 +153,27 @@ function useThreadCommands() {
         keywords: ["flag", "star"],
         run: () => act([selected], { kind: flagged() ? "unpin" : "pin" }),
       },
-      { id: "thread-trash", group: "Conversation", title: "Move to Trash", shortcut: "#", run: () => act([selected], { kind: "trash" }) },
-      { id: "thread-unread", group: "Conversation", title: "Mark as unread", shortcut: "U", run: () => act([selected], { kind: "markUnread" }) },
-      { id: "thread-spam", group: "Conversation", title: "Report spam", shortcut: "!", run: () => act([selected], { kind: "spam" }) },
+      {
+        id: "thread-trash",
+        group: "Conversation",
+        title: "Move to Trash",
+        shortcut: "#",
+        run: () => act([selected], { kind: "trash" }),
+      },
+      {
+        id: "thread-unread",
+        group: "Conversation",
+        title: "Mark as unread",
+        shortcut: "U",
+        run: () => act([selected], { kind: "markUnread" }),
+      },
+      {
+        id: "thread-spam",
+        group: "Conversation",
+        title: "Report spam",
+        shortcut: "!",
+        run: () => act([selected], { kind: "spam" }),
+      },
     ];
   }, [selected, act, qc]);
   usePaletteCommands("mail-thread", commands);

@@ -12,25 +12,57 @@ export function draftRows(drafts: Draft[]): ListRow[] {
   const sorted = [...drafts].sort((a, b) => b.updatedAt - a.updatedAt);
   return [
     { type: "header", key: "h-local-drafts", label: "In progress" },
-    ...sorted.map((d): ListRow => ({ type: "draft", key: `d-${d.id}`, draft: d })),
+    ...sorted.map((d): ListRow => ({
+      type: "draft",
+      key: `d-${d.id}`,
+      draft: d,
+    })),
   ];
 }
 
-/**
- * Turns a thread list into rows with section headers: "Pinned" first (inbox-like mailboxes
- * only), then Today / Yesterday / This week / This month / Earlier.
- */
-export function buildRows(threads: ThreadSummary[], liftPinned: boolean, now: Date = new Date()): ListRow[] {
-  const rows: ListRow[] = [];
-  const pinned = liftPinned ? threads.filter((t) => t.flagged) : [];
-  const rest = liftPinned ? threads.filter((t) => !t.flagged) : threads;
+/** The list's quick filter: unread only, and one account in mixed-account views. */
+export interface ListFilter {
+  unreadOnly: boolean;
+  accountId: string | null;
+}
 
-  if (pinned.length) {
-    rows.push({ type: "header", key: "h-pinned", label: "Pinned" });
-    for (const t of pinned) rows.push({ type: "thread", key: `t-${t.id}`, thread: t });
+export const NO_FILTER: ListFilter = { unreadOnly: false, accountId: null };
+
+/**
+ * Splits threads into the pinned shelf (inbox-like mailboxes only) and the list below it.
+ * The shelf takes every pinned thread it knows of: `pins` from the Pins mailbox plus any
+ * pinned in this list (a pin made a moment ago), newest first. The account filter applies
+ * to both; "unread only" to the list alone. The open thread (`keepId`) stays listed after
+ * it is read, so it does not vanish while it is shown.
+ */
+export function splitThreads(
+  threads: ThreadSummary[],
+  liftPinned: boolean,
+  filter: ListFilter = NO_FILTER,
+  keepId: number | null = null,
+  pins: ThreadSummary[] = [],
+): { pinned: ThreadSummary[]; rest: ThreadSummary[] } {
+  const inAccount = (t: ThreadSummary) => !filter.accountId || t.accountId === filter.accountId;
+  let pinned: ThreadSummary[] = [];
+  if (liftPinned) {
+    const seen = new Set<number>();
+    for (const t of [...threads, ...pins]) {
+      if (!t.flagged || !inAccount(t) || seen.has(t.id)) continue;
+      seen.add(t.id);
+      pinned.push(t);
+    }
+    pinned = pinned.sort((a, b) => b.lastDate - a.lastDate);
   }
+  const listed = threads.filter((t) => inAccount(t) && !(liftPinned && t.flagged));
+  const rest = filter.unreadOnly ? listed.filter((t) => t.unreadCount > 0 || t.id === keepId) : listed;
+  return { pinned, rest };
+}
+
+/** Turns the threads below the pinned shelf into rows with Today / Yesterday / … headers. */
+export function buildRows(threads: ThreadSummary[], now: Date = new Date()): ListRow[] {
+  const rows: ListRow[] = [];
   let current: DateSection | null = null;
-  for (const t of rest) {
+  for (const t of threads) {
     const s = dateSection(t.lastDate, now);
     if (s !== current) {
       current = s;
@@ -41,8 +73,14 @@ export function buildRows(threads: ThreadSummary[], liftPinned: boolean, now: Da
   return rows;
 }
 
-/** Thread ids in display order (pinned lifted first), for keyboard navigation. */
-export function displayOrder(threads: ThreadSummary[], liftPinned: boolean): ThreadSummary[] {
-  if (!liftPinned) return threads;
-  return [...threads.filter((t) => t.flagged), ...threads.filter((t) => !t.flagged)];
+/** Threads in display order (the pinned shelf first), for keyboard navigation and actions. */
+export function displayOrder(
+  threads: ThreadSummary[],
+  liftPinned: boolean,
+  filter: ListFilter = NO_FILTER,
+  keepId: number | null = null,
+  pins: ThreadSummary[] = [],
+): ThreadSummary[] {
+  const { pinned, rest } = splitThreads(threads, liftPinned, filter, keepId, pins);
+  return [...pinned, ...rest];
 }
