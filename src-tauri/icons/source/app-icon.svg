@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Snail app icon: three stacked sheets, the top one a letter. macOS grid: 824 px tile on a 1024 px canvas. -->
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="124%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000000" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1c1814" filter="url(#shadow)"/>
+  <g transform="translate(100 100) scale(10.0488) translate(-9 -9)" stroke-linejoin="round">
+    <path d="M50 48 L76 61 L50 74 L24 61 Z" fill="#5b564e" stroke="#5b564e" stroke-width="6"/>
+    <path d="M50 36 L76 49 L50 62 L24 49 Z" fill="#1c1814" stroke="#1c1814" stroke-width="12"/>
+    <path d="M50 36 L76 49 L50 62 L24 49 Z" fill="#c9753d" stroke="#c9753d" stroke-width="6"/>
+    <path d="M50 24 L76 37 L50 50 L24 37 Z" fill="#1c1814" stroke="#1c1814" stroke-width="12"/>
+    <path d="M50 24 L76 37 L50 50 L24 37 Z" fill="#efe6d6" stroke="#efe6d6" stroke-width="6"/>
+    <path d="M34 37 L50 45 L66 37" fill="none" stroke="#1c1814" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>
