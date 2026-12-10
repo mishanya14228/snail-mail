@@ -138,3 +138,29 @@ test("⌘K palette runs Go to Sent", async ({ page }) => {
   await expect(input).toHaveCount(0);
   await expect(page.getByTestId("mailbox-title")).toHaveText("Sent");
 });
+
+test("search scope narrows results to the sender, or the sender and subject", async ({ page }) => {
+  const search = page.getByRole("textbox", { name: "Search mail" });
+  const scopes = page.getByRole("tablist", { name: "Search in" });
+
+  // Priya sends the roadmap thread; Figma's comment only mentions her in the body.
+  await search.fill("priya");
+  await search.press("Enter");
+  await expect(scopes.getByRole("tab", { name: "Everywhere" })).toHaveAttribute("aria-selected", "true");
+  await expect(row(page, "Design review: new event editor")).toBeVisible();
+
+  await scopes.getByRole("tab", { name: "Sender", exact: true }).click();
+  await expect(row(page, "Q1 roadmap review — draft for Thursday")).toBeVisible();
+  await expect(row(page, "Design review: new event editor")).toHaveCount(0);
+
+  // Jonas sends the checklist; Figma's notice has him only in the subject.
+  await search.fill("jonas");
+  await search.press("Enter");
+  await expect(scopes.getByRole("tab", { name: "Sender", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(row(page, "Billing migration: cutover checklist")).toBeVisible();
+  await expect(row(page, "Jonas shared")).toHaveCount(0);
+
+  await scopes.getByRole("tab", { name: "Sender or subject" }).click();
+  await expect(row(page, "Jonas shared")).toBeVisible();
+  await expect(row(page, "Billing migration: cutover checklist")).toBeVisible();
+});

@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use snail_core::Error;
 use snail_core::mail::compose::ReplyMode;
 use snail_core::models::{
-    ActionResult, ComposeSeed, Draft, Folder, MailAction, Mailbox, MessageBody, OutgoingMessage, ThreadDetail,
-    ThreadPage,
+    ActionResult, ComposeSeed, Draft, Folder, MailAction, Mailbox, MessageBody, OutgoingMessage, SearchScope,
+    ThreadDetail, ThreadPage,
 };
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
@@ -73,8 +73,9 @@ pub async fn mail_search_server(
     state: State<'_, AppState>,
     query: String,
     account_id: Option<String>,
+    scope: Option<SearchScope>,
 ) -> CmdResult<usize> {
-    state.core.search_server(&query, account_id).await
+    state.core.search_server(&query, account_id, scope.unwrap_or_default()).await
 }
 
 #[tauri::command]

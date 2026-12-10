@@ -21,7 +21,7 @@ import {
 import { api, errorMessage } from "@/lib/ipc";
 import { useAccountMap } from "@/lib/queries";
 import { useUi } from "@/lib/store";
-import type { Account, Mailbox, ThreadSummary } from "@/lib/types";
+import type { Account, Mailbox, SearchScope, ThreadSummary } from "@/lib/types";
 import { DragBar, EmptyState, IconButton, Spinner } from "@/components/ui";
 import { useMailActions } from "./actions";
 import { openDraft, openReply } from "./compose";
@@ -333,7 +333,7 @@ function SearchField() {
             const q = value.trim();
             if (!q) return restore();
             if (mailbox.kind !== "search") useMail.getState().setBeforeSearch(mailbox);
-            setMailbox({ kind: "search", query: q, accountId: null });
+            setMailbox({ kind: "search", query: q, accountId: null, scope: useMail.getState().searchScope });
           } else if (e.key === "Escape") {
             e.preventDefault();
             restore();
@@ -392,10 +392,50 @@ function BulkBar({ ids, threads }: { ids: number[]; threads: ThreadSummary[] }) 
   );
 }
 
-function SearchStatus({ mailbox, count }: { mailbox: Extract<Mailbox, { kind: "search" }>; count: number }) {
+const SCOPE_LABELS: [SearchScope, string][] = [
+  ["sender", "Sender"],
+  ["senderSubject", "Sender or subject"],
+  ["all", "Everywhere"],
+];
+
+function SearchScopeBar({ mailbox }: { mailbox: SearchMailbox }) {
+  const setMailbox = useUi((s) => s.setMailbox);
+  const setScope = useMail((s) => s.setSearchScope);
+  return (
+    <div className="px-3 pb-2">
+      <div role="tablist" aria-label="Search in" className="flex rounded-lg bg-hover p-0.5">
+        {SCOPE_LABELS.map(([scope, label]) => {
+          const on = mailbox.scope === scope;
+          return (
+            <button
+              key={scope}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => {
+                setScope(scope);
+                if (!on) setMailbox({ ...mailbox, scope });
+              }}
+              className={clsx(
+                "flex-1 rounded-md px-2 py-1 text-[12px] font-semibold transition-colors",
+                on ? "bg-elevated text-fg shadow-sm" : "text-muted hover:text-fg",
+              )}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+type SearchMailbox = Extract<Mailbox, { kind: "search" }>;
+
+function SearchStatus({ mailbox, count }: { mailbox: SearchMailbox; count: number }) {
   const qc = useQueryClient();
   const [state, setState] = useState<"idle" | "busy" | string>("idle");
-  useEffect(() => setState("idle"), [mailbox.query]);
+  useEffect(() => setState("idle"), [mailbox.query, mailbox.scope]);
   return (
     <div className="flex items-center justify-between gap-2 px-4 pb-2 text-[12px] text-muted">
       <span className="truncate">
@@ -407,7 +447,7 @@ function SearchStatus({ mailbox, count }: { mailbox: Extract<Mailbox, { kind: "s
           onClick={async () => {
             setState("busy");
             try {
-              const n = await api.mail.searchServer(mailbox.query, mailbox.accountId);
+              const n = await api.mail.searchServer(mailbox.query, mailbox.accountId, mailbox.scope);
               await qc.invalidateQueries({ queryKey: ["threads"] });
               setState(n > 0 ? `Found ${n} more on the server` : "Nothing more on the server");
             } catch (e) {
@@ -609,7 +649,10 @@ export function ThreadList() {
         {checked.length > 0 ? <BulkBar ids={checked} threads={threads} /> : <SearchField />}
       </div>
       {mailbox.kind === "search" ? (
-        !query.isLoading && <SearchStatus mailbox={mailbox} count={threads.length} />
+        <>
+          <SearchScopeBar mailbox={mailbox} />
+          {!query.isLoading && <SearchStatus mailbox={mailbox} count={threads.length} />}
+        </>
       ) : (
         <ListFilterBar accounts={multiAccount ? accountList : []} />
       )}

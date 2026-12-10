@@ -262,7 +262,25 @@ pub enum Mailbox {
     /// Pinned (flagged) threads across all accounts.
     Pins,
     #[serde(rename_all = "camelCase")]
-    Search { query: String, account_id: Option<String> },
+    Search {
+        query: String,
+        account_id: Option<String>,
+        #[serde(default)]
+        scope: SearchScope,
+    },
+}
+
+/// Which parts of a message a search looks at.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SearchScope {
+    /// The sender's name and address.
+    Sender,
+    /// Each word in the sender or the subject.
+    SenderSubject,
+    /// Sender, recipients, subject and body text.
+    #[default]
+    All,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

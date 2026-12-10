@@ -227,7 +227,7 @@ fn insert_message(c: &Connection, account_id: &str, f: &Fetched, h: &ParsedHeade
         ],
     )?;
     let id = c.last_insert_rowid();
-    index_message(c, id, &h.subject, &participants_text(h), "")?;
+    index_message(c, id, &h.subject, &participants_text(h), &sender_text(h), "")?;
     Ok(id)
 }
 
@@ -244,12 +244,18 @@ fn participants_text(h: &ParsedHeaders) -> String {
     s
 }
 
-fn index_message(c: &Connection, id: i64, subject: &str, participants: &str, body: &str) -> Result<()> {
+fn sender_text(h: &ParsedHeaders) -> String {
+    h.from.as_ref().map(|a| format!("{} {}", a.name.as_deref().unwrap_or(""), a.email)).unwrap_or_default()
+}
+
+fn index_message(c: &Connection, id: i64, subject: &str, participants: &str, sender: &str, body: &str) -> Result<()> {
     c.execute("DELETE FROM message_fts WHERE rowid = ?1", [id])?;
     c.execute(
         "INSERT INTO message_fts(rowid, subject, participants, body) VALUES (?1, ?2, ?3, ?4)",
         params![id, subject, participants, body],
     )?;
+    c.execute("DELETE FROM sender_fts WHERE rowid = ?1", [id])?;
+    c.execute("INSERT INTO sender_fts(rowid, sender) VALUES (?1, ?2)", params![id, sender])?;
     Ok(())
 }
 
@@ -287,7 +293,7 @@ pub fn save_body(
     if let Some(email) = from_email {
         h.from = Some(Address { name: from_name, email });
     }
-    index_message(c, message_id, &subject, &participants_text(&h), text)?;
+    index_message(c, message_id, &subject, &participants_text(&h), &sender_text(&h), text)?;
     Ok(c.query_row("SELECT thread_id FROM messages WHERE id = ?1", [message_id], |r| r.get(0))?)
 }
 
@@ -476,6 +482,7 @@ pub fn remove_locations(c: &Connection, folder_id: i64, uids: &[i64]) -> Result<
 
 pub fn delete_message(c: &Connection, mid: i64) -> Result<()> {
     c.execute("DELETE FROM message_fts WHERE rowid = ?1", [mid])?;
+    c.execute("DELETE FROM sender_fts WHERE rowid = ?1", [mid])?;
     c.execute("DELETE FROM messages WHERE id = ?1", [mid])?;
     Ok(())
 }
@@ -632,6 +639,43 @@ mod tests {
             apply_fetched(c, "a", inbox, false, &[Fetched { uid: 1, flags: vec!["\\Recent".into()], flags_present: true, ..Default::default() }], &overlay)?;
             let seen: bool = c.query_row("SELECT seen FROM messages", [], |r| r.get(0))?;
             assert!(seen);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn search_scope_limits_where_words_match() {
+        use crate::mail::query::list_threads;
+        use crate::models::{Mailbox, SearchScope};
+        let (db, _dir) = Db::open_temp();
+        db.write_blocking(Priority::High, |c| {
+            let (inbox, _) = setup(c);
+            let mail = [
+                "Message-ID: <1@x>\r\nSubject: Invoice for March\r\nFrom: Anna Petrova <anna@x>\r\nTo: me@x\r\nDate: Mon, 07 Dec 2026 10:00:00 +0000\r\n\r\n",
+                "Message-ID: <2@x>\r\nSubject: Lunch with Anna\r\nFrom: Boris <boris@x>\r\nTo: anna@x\r\nDate: Mon, 07 Dec 2026 11:00:00 +0000\r\n\r\n",
+                "Message-ID: <3@x>\r\nSubject: Hello\r\nFrom: Carl <carl@x>\r\nTo: me@x\r\nDate: Mon, 07 Dec 2026 12:00:00 +0000\r\n\r\n",
+            ];
+            let fetched: Vec<Fetched> = mail.iter().enumerate().map(|(i, h)| fetched(i as u32 + 1, h, &[], None)).collect();
+            let applied = apply_fetched(c, "a", inbox, false, &fetched, &Overlay::default())?;
+            refresh_threads(c, applied.threads)?;
+            let carl: i64 = c.query_row("SELECT id FROM messages WHERE subject = 'Hello'", [], |r| r.get(0))?;
+            save_body(c, carl, 1, "Ask Anna about the slides", "Ask Anna", None)?;
+
+            let found = |query: &str, scope: SearchScope| -> Vec<String> {
+                let mailbox = Mailbox::Search { query: query.into(), account_id: None, scope };
+                let mut subjects: Vec<String> =
+                    list_threads(c, &mailbox, 0, 50).unwrap().threads.into_iter().map(|t| t.subject).collect();
+                subjects.sort();
+                subjects
+            };
+            assert_eq!(found("anna", SearchScope::Sender), ["Invoice for March"]);
+            assert_eq!(found("anna", SearchScope::SenderSubject), ["Invoice for March", "Lunch with Anna"]);
+            assert_eq!(found("anna", SearchScope::All), ["Hello", "Invoice for March", "Lunch with Anna"]);
+            // Each word may match the sender or the subject on its own.
+            assert_eq!(found("boris anna", SearchScope::SenderSubject), ["Lunch with Anna"]);
+            assert!(found("boris anna", SearchScope::Sender).is_empty());
+            assert_eq!(found("petr", SearchScope::Sender), ["Invoice for March"]);
             Ok(())
         })
         .unwrap();

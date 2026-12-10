@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Mailbox } from "@/lib/types";
+import type { Mailbox, SearchScope } from "@/lib/types";
 import { NO_FILTER, type ListFilter } from "./sections";
 
 export interface Toast {
@@ -24,6 +24,10 @@ interface MailState {
   beforeSearch: Mailbox | null;
   setBeforeSearch: (m: Mailbox | null) => void;
 
+  /** The last chosen search scope; new searches start with it. */
+  searchScope: SearchScope;
+  setSearchScope: (scope: SearchScope) => void;
+
   toasts: Toast[];
   pushToast: (t: Omit<Toast, "id">) => number;
   dismissToast: (id: number) => void;
@@ -37,6 +41,18 @@ interface MailState {
 }
 
 let toastId = 1;
+
+const SCOPE_KEY = "snail.searchScope";
+const SCOPES: SearchScope[] = ["sender", "senderSubject", "all"];
+
+function savedScope(): SearchScope {
+  try {
+    const v = localStorage.getItem(SCOPE_KEY) as SearchScope | null;
+    return v && SCOPES.includes(v) ? v : "all";
+  } catch {
+    return "all";
+  }
+}
 
 export const useMail = create<MailState>((set) => ({
   checked: [],
@@ -53,6 +69,16 @@ export const useMail = create<MailState>((set) => ({
 
   beforeSearch: null,
   setBeforeSearch: (beforeSearch) => set({ beforeSearch }),
+
+  searchScope: savedScope(),
+  setSearchScope: (searchScope) => {
+    try {
+      localStorage.setItem(SCOPE_KEY, searchScope);
+    } catch {
+      // Private mode or no storage: the choice lasts until the app closes.
+    }
+    set({ searchScope });
+  },
 
   toasts: [],
   pushToast: (t) => {
