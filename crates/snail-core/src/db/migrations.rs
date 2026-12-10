@@ -235,6 +235,16 @@ const MIGRATIONS: &[&str] = &[
     r#"
     ALTER TABLE accounts ADD COLUMN full_sync INTEGER NOT NULL DEFAULT 1;
     "#,
+    // 3: an index of senders alone, so a search can look only at who sent a message.
+    r#"
+    CREATE VIRTUAL TABLE sender_fts USING fts5(
+        sender,
+        content = '', contentless_delete = 1,
+        tokenize = 'unicode61 remove_diacritics 2'
+    );
+    INSERT INTO sender_fts(rowid, sender)
+        SELECT id, COALESCE(from_name, '') || ' ' || COALESCE(from_email, '') FROM messages;
+    "#,
 ];
 
 pub fn run(conn: &mut Connection) -> Result<()> {

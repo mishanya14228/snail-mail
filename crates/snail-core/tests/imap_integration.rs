@@ -14,7 +14,7 @@ use snail_core::mail::fetch;
 use snail_core::mail::imap::{Auth, Connection};
 use snail_core::mail::sync::MailSyncRequest;
 use snail_core::models::{
-    Address, FolderRole, ImapAccountInput, MailAction, Mailbox, OutgoingMessage, Security, ServerSettings,
+    Address, FolderRole, ImapAccountInput, MailAction, Mailbox, OutgoingMessage, SearchScope, Security, ServerSettings,
 };
 use snail_core::secrets::SecretStoreKind;
 use snail_core::{Core, CoreConfig};
@@ -181,7 +181,7 @@ async fn syncs_folders_threads_and_bodies() {
     assert!(!h.new_mail_subjects().iter().any(|s| s.contains("Lunch")), "the first sync never notifies");
 
     // Local search finds body text.
-    let found = subjects(&h.core, Mailbox::Search { query: "noon".into(), account_id: None }).await;
+    let found = subjects(&h.core, Mailbox::Search { query: "noon".into(), account_id: None, scope: SearchScope::All }).await;
     assert_eq!(found.len(), 1);
 }
 
@@ -424,7 +424,7 @@ async fn downloads_all_mail_in_the_background() {
         assert!(slices < 20, "the download never finished");
     }
     assert_eq!(h.thread_count(inbox).await, 1250);
-    let subjects = subjects(&h.core, Mailbox::Search { query: "0003".into(), account_id: None }).await;
+    let subjects = subjects(&h.core, Mailbox::Search { query: "0003".into(), account_id: None, scope: SearchScope::All }).await;
     assert_eq!(subjects, vec!["Archive item 0003".to_string()], "the oldest messages are searchable");
     let projects = h.core.folders().await.unwrap().into_iter().find(|f| f.name == "Projects").unwrap();
     assert_eq!(h.thread_count(Mailbox::Folder { folder_id: projects.id }).await, 3);

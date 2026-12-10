@@ -570,18 +570,19 @@ function threadMatches(threadId: number, mailbox: Mailbox): boolean {
     case "pins":
       return ms.some((m) => m.flagged && !isRemoved(m));
     case "search": {
-      const q = mailbox.query.trim().toLowerCase();
-      if (!q) return false;
+      const words = mailbox.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      if (words.length === 0) return false;
       if (mailbox.accountId && acct !== mailbox.accountId) return false;
-      return ms.some(
-        (m) =>
-          !isRemoved(m) &&
-          (m.subject.toLowerCase().includes(q) ||
-            m.text.toLowerCase().includes(q) ||
-            m.from.email.toLowerCase().includes(q) ||
-            (m.from.name ?? "").toLowerCase().includes(q) ||
-            m.to.some((a) => a.email.toLowerCase().includes(q) || (a.name ?? "").toLowerCase().includes(q))),
-      );
+      const scope = mailbox.scope ?? "all";
+      // Every word must appear somewhere in the parts the scope covers.
+      return ms.some((m) => {
+        if (isRemoved(m)) return false;
+        const parts = [m.from.email, m.from.name ?? ""];
+        if (scope !== "sender") parts.push(m.subject);
+        if (scope === "all") parts.push(m.text, ...m.to.flatMap((a) => [a.email, a.name ?? ""]));
+        const hay = parts.join("\n").toLowerCase();
+        return words.every((w) => hay.includes(w));
+      });
     }
   }
 }

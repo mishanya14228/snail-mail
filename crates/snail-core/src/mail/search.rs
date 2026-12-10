@@ -12,7 +12,7 @@ use super::sync::metadata_items;
 use crate::Core;
 use crate::error::Result;
 use crate::events::ChangeSet;
-use crate::models::FolderRole;
+use crate::models::{FolderRole, SearchScope};
 
 /// Newest server hits fetched per folder.
 const MAX_HITS: usize = 100;
@@ -22,9 +22,30 @@ fn quoted(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+/// The UID SEARCH criteria for `query` in `scope`. Gmail takes its own search syntax.
+fn server_criteria(query: &str, scope: SearchScope, gmail: bool) -> String {
+    let words: Vec<&str> = query.split_whitespace().collect();
+    let each = |f: &dyn Fn(&str) -> String| words.iter().map(|w| f(w)).collect::<Vec<_>>().join(" ");
+    if gmail {
+        let raw = match scope {
+            SearchScope::All => query.to_string(),
+            SearchScope::Sender => each(&|w| format!("from:{w}")),
+            SearchScope::SenderSubject => each(&|w| format!("{{from:{w} subject:{w}}}")),
+        };
+        return format!("X-GM-RAW {}", quoted(&raw));
+    }
+    let charset = if query.is_ascii() { "" } else { "CHARSET UTF-8 " };
+    let keys = match scope {
+        SearchScope::All => format!("TEXT {}", quoted(query)),
+        SearchScope::Sender => each(&|w| format!("FROM {}", quoted(w))),
+        SearchScope::SenderSubject => each(&|w| format!("OR FROM {} SUBJECT {}", quoted(w), quoted(w))),
+    };
+    format!("{charset}{keys}")
+}
+
 impl Core {
     /// Returns the number of messages added to the local store.
-    pub async fn search_server(&self, query: &str, account_id: Option<String>) -> Result<usize> {
+    pub async fn search_server(&self, query: &str, account_id: Option<String>, scope: SearchScope) -> Result<usize> {
         let query = query.trim().to_string();
         if query.is_empty() {
             return Ok(0);
@@ -35,7 +56,7 @@ impl Core {
         };
         let mut total = 0;
         for account in accounts {
-            match self.search_account(&account, &query).await {
+            match self.search_account(&account, &query, scope).await {
                 Ok(n) => total += n,
                 Err(e) => tracing::warn!(account = %account, "server search failed: {e}"),
             }
@@ -46,7 +67,7 @@ impl Core {
         Ok(total)
     }
 
-    async fn search_account(&self, account_id: &str, query: &str) -> Result<usize> {
+    async fn search_account(&self, account_id: &str, query: &str, scope: SearchScope) -> Result<usize> {
         let folders: Vec<FolderState> = {
             let id = account_id.to_string();
             self.db.read(move |c| folders::account_folders(c, &id)).await?
@@ -62,12 +83,7 @@ impl Core {
                 .filter(|f| matches!(f.role, Some(FolderRole::Inbox | FolderRole::Archive | FolderRole::Sent)))
                 .collect()
         };
-        let criteria = if gmail {
-            format!("X-GM-RAW {}", quoted(query))
-        } else {
-            let charset = if query.is_ascii() { "" } else { "CHARSET UTF-8 " };
-            format!("{charset}TEXT {}", quoted(query))
-        };
+        let criteria = server_criteria(query, scope, gmail);
 
         let mut added = 0;
         for folder in targets {
@@ -112,5 +128,29 @@ impl Core {
             self.body_pass(account_id, Duration::from_secs(15)).await?;
         }
         Ok(added)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn criteria_follow_the_scope() {
+        let imap = |q, s| server_criteria(q, s, false);
+        let gmail = |q, s| server_criteria(q, s, true);
+        assert_eq!(imap("ana report", SearchScope::All), "TEXT \"ana report\"");
+        assert_eq!(imap("ana report", SearchScope::Sender), "FROM \"ana\" FROM \"report\"");
+        assert_eq!(
+            imap("ana report", SearchScope::SenderSubject),
+            "OR FROM \"ana\" SUBJECT \"ana\" OR FROM \"report\" SUBJECT \"report\""
+        );
+        assert_eq!(imap("анна", SearchScope::Sender), "CHARSET UTF-8 FROM \"анна\"");
+        assert_eq!(gmail("ana report", SearchScope::All), "X-GM-RAW \"ana report\"");
+        assert_eq!(gmail("ana", SearchScope::Sender), "X-GM-RAW \"from:ana\"");
+        assert_eq!(
+            gmail("ana report", SearchScope::SenderSubject),
+            "X-GM-RAW \"{from:ana subject:ana} {from:report subject:report}\""
+        );
     }
 }

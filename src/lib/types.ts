@@ -114,7 +114,10 @@ export type Mailbox =
   | { kind: "accountRole"; accountId: string; role: FolderRole }
   | { kind: "folder"; folderId: number }
   | { kind: "pins" }
-  | { kind: "search"; query: string; accountId: string | null };
+  | { kind: "search"; query: string; accountId: string | null; scope: SearchScope };
+
+/** Where a search looks: the sender, the sender or subject, or the whole message. */
+export type SearchScope = "sender" | "senderSubject" | "all";
 
 export interface Address {
   name: string | null;

@@ -224,6 +224,10 @@ impl Core {
                     "DELETE FROM message_fts WHERE rowid IN (SELECT id FROM messages WHERE account_id = ?1)",
                     [&owned],
                 )?;
+                c.execute(
+                    "DELETE FROM sender_fts WHERE rowid IN (SELECT id FROM messages WHERE account_id = ?1)",
+                    [&owned],
+                )?;
                 c.execute("DELETE FROM thread_keys WHERE account_id = ?1", [&owned])?;
                 c.execute(
                     "DELETE FROM fired_reminders WHERE calendar_id IN (SELECT id FROM calendars WHERE account_id = ?1)",

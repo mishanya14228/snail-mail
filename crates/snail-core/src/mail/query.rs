@@ -10,7 +10,7 @@ use super::mime;
 use crate::Core;
 use crate::error::{Error, Result};
 use crate::models::{
-    Address, Folder, FolderRole, Mailbox, MessageBody, MessageView, ThreadDetail, ThreadPage, ThreadSummary,
+    Address, Folder, FolderRole, Mailbox, MessageBody, SearchScope, MessageView, ThreadDetail, ThreadPage, ThreadSummary,
 };
 
 const IN_ROLE: &str = "EXISTS (SELECT 1 FROM messages m JOIN message_locations l ON l.message_id = m.id
@@ -57,13 +57,34 @@ fn mailbox_filter(mailbox: &Mailbox) -> (String, Vec<Value>) {
                 .to_string()
         }
         Mailbox::Pins => role_cond(FolderRole::Flagged, &mut args),
-        Mailbox::Search { query, account_id } => {
-            let Some(q) = fts_query(query) else { return ("0".into(), vec![]) };
-            args.push(Value::Text(q));
-            let mut cond = format!(
-                "t.id IN (SELECT m.thread_id FROM message_fts JOIN messages m ON m.id = message_fts.rowid
-                          WHERE message_fts MATCH ? AND {NOT_REMOVED})"
-            );
+        Mailbox::Search { query, account_id, scope } => {
+            let terms = fts_terms(query);
+            if terms.is_empty() {
+                return ("0".into(), vec![]);
+            }
+            const IN_TEXT: &str = "m.id IN (SELECT rowid FROM message_fts WHERE message_fts MATCH ?)";
+            const IN_SENDER: &str = "m.id IN (SELECT rowid FROM sender_fts WHERE sender_fts MATCH ?)";
+            let matches = match scope {
+                SearchScope::All => {
+                    args.push(Value::Text(terms.join(" ")));
+                    IN_TEXT.to_string()
+                }
+                SearchScope::Sender => {
+                    args.push(Value::Text(terms.join(" ")));
+                    IN_SENDER.to_string()
+                }
+                // Every word must be in the sender or the subject, not necessarily the same one.
+                SearchScope::SenderSubject => terms
+                    .iter()
+                    .map(|t| {
+                        args.push(Value::Text(t.clone()));
+                        args.push(Value::Text(format!("subject : {t}")));
+                        format!("({IN_SENDER} OR {IN_TEXT})")
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" AND "),
+            };
+            let mut cond = format!("t.id IN (SELECT m.thread_id FROM messages m WHERE {matches} AND {NOT_REMOVED})");
             if let Some(a) = account_id {
                 args.push(Value::Text(a.clone()));
                 cond.push_str(" AND t.account_id = ?");
@@ -74,14 +95,19 @@ fn mailbox_filter(mailbox: &Mailbox) -> (String, Vec<Value>) {
     (cond, args)
 }
 
-/// Turns what the user typed into an FTS5 query: every word must match, as a prefix.
-pub fn fts_query(input: &str) -> Option<String> {
-    let terms: Vec<String> = input
+/// Turns what the user typed into FTS5 terms, one per word, each matching as a prefix.
+pub fn fts_terms(input: &str) -> Vec<String> {
+    input
         .split_whitespace()
         .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '@' && c != '.' && c != '-' && c != '_'))
         .filter(|w| !w.is_empty())
         .map(|w| format!("\"{}\"*", w.replace('"', "\"\"")))
-        .collect();
+        .collect()
+}
+
+/// An FTS5 query in which every word must match, as a prefix.
+pub fn fts_query(input: &str) -> Option<String> {
+    let terms = fts_terms(input);
     if terms.is_empty() { None } else { Some(terms.join(" ")) }
 }
 

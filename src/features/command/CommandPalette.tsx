@@ -171,7 +171,7 @@ function Palette() {
                 run(() => {
                   const { mailbox } = useUi.getState();
                   if (mailbox.kind !== "search") useMail.getState().setBeforeSearch(mailbox);
-                  goMailbox({ kind: "search", query: query.trim(), accountId: null });
+                  goMailbox({ kind: "search", query: query.trim(), accountId: null, scope: useMail.getState().searchScope });
                 })
               }
               className="flex h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 text-[13px] text-fg data-[selected=true]:bg-selected"

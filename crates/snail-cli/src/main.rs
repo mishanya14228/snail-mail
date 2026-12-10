@@ -14,7 +14,7 @@ use snail_core::events::CoreEvent;
 use snail_core::mail::actions::UNDO_SECONDS;
 use snail_core::mail::sync::MailSyncRequest;
 use snail_core::models::{
-    Account, AccountKind, Address, FolderRole, ImapAccountInput, MailAction, Mailbox, OutgoingMessage,
+    Account, AccountKind, Address, FolderRole, ImapAccountInput, MailAction, Mailbox, OutgoingMessage, SearchScope,
 };
 use snail_core::secrets::SecretStoreKind;
 use snail_core::{Core, CoreConfig};
@@ -113,6 +113,9 @@ enum MailCommand {
         query: String,
         #[arg(long)]
         server: bool,
+        /// Where to look: sender, sender-subject or all
+        #[arg(long, default_value = "all", value_parser = parse_scope)]
+        scope: SearchScope,
     },
     /// Send a message; the body is read from stdin
     Send {
@@ -358,12 +361,12 @@ async fn mail(core: &Core, cmd: MailCommand) -> Result<()> {
             flush_all(core).await?;
             println!("Sent to the server.");
         }
-        MailCommand::Search { query, server } => {
+        MailCommand::Search { query, server, scope } => {
             if server {
-                let added = core.search_server(&query, None).await?;
+                let added = core.search_server(&query, None, scope).await?;
                 println!("Server search added {added} older message(s).");
             }
-            let page = core.threads(Mailbox::Search { query, account_id: None }, 0, 50).await?;
+            let page = core.threads(Mailbox::Search { query, account_id: None, scope }, 0, 50).await?;
             for t in &page.threads {
                 println!("{:>7}  {:<50} {}", t.id, truncate(&t.subject, 50), fmt_ts(t.last_date));
             }
@@ -548,4 +551,13 @@ fn truncate(s: &str, max: usize) -> String {
 
 fn escape_html(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+fn parse_scope(s: &str) -> Result<SearchScope, String> {
+    match s {
+        "sender" => Ok(SearchScope::Sender),
+        "sender-subject" => Ok(SearchScope::SenderSubject),
+        "all" => Ok(SearchScope::All),
+        _ => Err("expected sender, sender-subject or all".into()),
+    }
 }

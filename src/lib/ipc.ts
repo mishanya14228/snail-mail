@@ -26,6 +26,7 @@ import type {
   OutgoingMessage,
   PlatformInfo,
   RsvpResponse,
+  SearchScope,
   ServerGuess,
   ThreadDetail,
   ThreadPage,
@@ -85,7 +86,8 @@ export const api = {
     undo: (token: string) => call<void>("mail_undo", { token }),
     loadOlder: (mailbox: Mailbox) => call<number>("mail_load_older", { mailbox }),
     openFolder: (folderId: number) => call<void>("mail_open_folder", { folderId }),
-    searchServer: (query: string, accountId: string | null) => call<number>("mail_search_server", { query, accountId }),
+    searchServer: (query: string, accountId: string | null, scope: SearchScope) =>
+      call<number>("mail_search_server", { query, accountId, scope }),
     composeSeed: (messageId: number, mode: "reply" | "replyAll" | "forward") =>
       call<ComposeSeed>("mail_compose_seed", { messageId, mode }),
     send: (message: OutgoingMessage) => call<void>("mail_send", { message }),
