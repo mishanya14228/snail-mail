@@ -30,31 +30,36 @@ export const NO_FILTER: ListFilter = { unreadOnly: false, accountId: null };
 
 /**
  * Splits threads into the pinned shelf (inbox-like mailboxes only) and the list below it.
- * The account filter applies to both; "unread only" applies to the list alone. The open
- * thread (`keepId`) stays listed after it is read, so it does not vanish while it is shown.
+ * The shelf takes every pinned thread it knows of: `pins` from the Pins mailbox plus any
+ * pinned in this list (a pin made a moment ago), newest first. The account filter applies
+ * to both; "unread only" to the list alone. The open thread (`keepId`) stays listed after
+ * it is read, so it does not vanish while it is shown.
  */
 export function splitThreads(
   threads: ThreadSummary[],
   liftPinned: boolean,
   filter: ListFilter = NO_FILTER,
   keepId: number | null = null,
+  pins: ThreadSummary[] = [],
 ): { pinned: ThreadSummary[]; rest: ThreadSummary[] } {
-  const inAccount = filter.accountId
-    ? threads.filter((t) => t.accountId === filter.accountId)
-    : threads;
-  const pinned = liftPinned ? inAccount.filter((t) => t.flagged) : [];
-  const listed = liftPinned ? inAccount.filter((t) => !t.flagged) : inAccount;
-  const rest = filter.unreadOnly
-    ? listed.filter((t) => t.unreadCount > 0 || t.id === keepId)
-    : listed;
+  const inAccount = (t: ThreadSummary) => !filter.accountId || t.accountId === filter.accountId;
+  let pinned: ThreadSummary[] = [];
+  if (liftPinned) {
+    const seen = new Set<number>();
+    for (const t of [...threads, ...pins]) {
+      if (!t.flagged || !inAccount(t) || seen.has(t.id)) continue;
+      seen.add(t.id);
+      pinned.push(t);
+    }
+    pinned = pinned.sort((a, b) => b.lastDate - a.lastDate);
+  }
+  const listed = threads.filter((t) => inAccount(t) && !(liftPinned && t.flagged));
+  const rest = filter.unreadOnly ? listed.filter((t) => t.unreadCount > 0 || t.id === keepId) : listed;
   return { pinned, rest };
 }
 
 /** Turns the threads below the pinned shelf into rows with Today / Yesterday / … headers. */
-export function buildRows(
-  threads: ThreadSummary[],
-  now: Date = new Date(),
-): ListRow[] {
+export function buildRows(threads: ThreadSummary[], now: Date = new Date()): ListRow[] {
   const rows: ListRow[] = [];
   let current: DateSection | null = null;
   for (const t of threads) {
@@ -74,7 +79,8 @@ export function displayOrder(
   liftPinned: boolean,
   filter: ListFilter = NO_FILTER,
   keepId: number | null = null,
+  pins: ThreadSummary[] = [],
 ): ThreadSummary[] {
-  const { pinned, rest } = splitThreads(threads, liftPinned, filter, keepId);
+  const { pinned, rest } = splitThreads(threads, liftPinned, filter, keepId, pins);
   return [...pinned, ...rest];
 }

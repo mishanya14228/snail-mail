@@ -1,23 +1,17 @@
 import { useEffect, useMemo } from "react";
-import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePaletteCommands, type PaletteCommand } from "@/lib/commands";
 import { CommandPalette } from "@/features/command/CommandPalette";
 import { useHotkeys } from "@/lib/hotkeys";
 import { useAccounts } from "@/lib/queries";
 import { NoAccounts } from "@/features/settings/NoAccounts";
 import { useUi } from "@/lib/store";
-import type { ThreadDetail, ThreadPage, ThreadSummary } from "@/lib/types";
+import type { ThreadDetail, ThreadSummary } from "@/lib/types";
 import { useMailActions } from "./actions";
 import { Composer } from "./Composer";
 import { openComposer, openReply, useComposer } from "./compose";
-import {
-  flattenThreads,
-  isInboxLike,
-  latestCachedMessage,
-  threadsKey,
-} from "./queries";
+import { latestCachedMessage, listedThreads } from "./queries";
 import { ReadingPane } from "./ReadingPane";
-import { displayOrder } from "./sections";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { useMail } from "./store";
 import { ThreadList } from "./ThreadList";
@@ -27,8 +21,7 @@ import type { ReplyMode } from "./reply";
 function isTyping(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
   );
 }
 
@@ -41,16 +34,7 @@ function useMailHotkeys() {
 
   const list = (): ThreadSummary[] => {
     const { mailbox } = useUi.getState();
-    const data = qc.getQueryData<InfiniteData<ThreadPage, number>>(
-      threadsKey(mailbox),
-    );
-    const { listFilter } = useMail.getState();
-    return displayOrder(
-      flattenThreads(data?.pages),
-      isInboxLike(mailbox),
-      listFilter,
-      useUi.getState().selectedThreadId,
-    );
+    return listedThreads(qc, mailbox, useMail.getState().listFilter, useUi.getState().selectedThreadId);
   };
   const targets = (): number[] => {
     const checked = useMail.getState().checked;
@@ -64,11 +48,7 @@ function useMailHotkeys() {
     const sel = useUi.getState().selectedThreadId;
     const idx = threads.findIndex((t) => t.id === sel);
     const next =
-      idx < 0
-        ? delta > 0
-          ? 0
-          : threads.length - 1
-        : Math.min(threads.length - 1, Math.max(0, idx + delta));
+      idx < 0 ? (delta > 0 ? 0 : threads.length - 1) : Math.min(threads.length - 1, Math.max(0, idx + delta));
     useMail.getState().clearChecked();
     useUi.getState().selectThread(threads[next].id);
   };
@@ -105,8 +85,7 @@ function useMailHotkeys() {
       e: () => act(targets(), { kind: "done" }),
       d: () => {
         const ids = targets();
-        const allPinned =
-          ids.length > 0 && summaries(ids).every((t) => t.flagged);
+        const allPinned = ids.length > 0 && summaries(ids).every((t) => t.flagged);
         act(ids, { kind: allPinned ? "unpin" : "pin" });
       },
       "#": () => act(targets(), { kind: "trash" }),
@@ -126,8 +105,7 @@ function useMailHotkeys() {
       "/": () => useMail.getState().focusSearch(),
       "?": () => useMail.getState().setHelpOpen(true),
       escape: () => {
-        if (useMail.getState().checked.length)
-          useMail.getState().clearChecked();
+        if (useMail.getState().checked.length) useMail.getState().clearChecked();
         else useUi.getState().selectThread(null);
       },
     },
@@ -138,12 +116,7 @@ function useMailHotkeys() {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (
-        e.metaKey &&
-        !e.shiftKey &&
-        e.key.toLowerCase() === "z" &&
-        !isTyping(e.target)
-      ) {
+      if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === "z" && !isTyping(e.target)) {
         e.preventDefault();
         undoLast();
       }
@@ -162,9 +135,8 @@ function useThreadCommands() {
   const commands = useMemo<PaletteCommand[]>(() => {
     if (selected === null) return [];
     const flagged = () =>
-      qc
-        .getQueriesData<ThreadDetail>({ queryKey: ["thread", selected] })
-        .find(([, d]) => d?.thread)?.[1]?.thread.flagged ?? false;
+      qc.getQueriesData<ThreadDetail>({ queryKey: ["thread", selected] }).find(([, d]) => d?.thread)?.[1]?.thread
+        .flagged ?? false;
     return [
       {
         id: "thread-done",

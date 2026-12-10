@@ -1,14 +1,6 @@
 import { memo } from "react";
 import clsx from "clsx";
-import {
-  Check,
-  Paperclip,
-  PencilLine,
-  Pin,
-  PinOff,
-  Reply,
-  Trash2,
-} from "lucide-react";
+import { Check, Paperclip, PencilLine, Pin, PinOff, Reply, Trash2 } from "lucide-react";
 import type { Account, Address, Draft, ThreadSummary } from "@/lib/types";
 import { Avatar } from "@/components/ui";
 import { firstName, sameEmail, shortName } from "./address";
@@ -21,10 +13,7 @@ export const DRAFT_ROW_HEIGHT = 78;
 
 export type RowAction = "done" | "pin" | "unpin" | "trash" | "reply";
 
-export function senders(
-  t: ThreadSummary,
-  ownEmail: string | undefined,
-): string {
+export function senders(t: ThreadSummary, ownEmail: string | undefined): string {
   const p = t.participants;
   const own = (a: Address) => !!ownEmail && sameEmail(a.email, ownEmail);
   const first = (a: Address) => (own(a) ? "me" : firstName(a));
@@ -74,29 +63,17 @@ export const ThreadRow = memo(function ThreadRow({
       onClick={onClick}
       className={clsx(
         "group relative mx-2 h-full rounded-[10px] transition-colors",
-        checked
-          ? "bg-selected-strong"
-          : selected
-            ? "bg-selected"
-            : "hover:bg-hover",
+        checked ? "bg-selected-strong" : selected ? "bg-selected" : "hover:bg-hover",
       )}
     >
       <div className="flex h-[60px] items-center gap-3 px-3">
         <div className="relative shrink-0">
           <span
             className="block rounded-full"
-            style={
-              showAccount && account
-                ? { outline: `2px solid ${account.color}`, outlineOffset: 2 }
-                : undefined
-            }
+            style={showAccount && account ? { outline: `2px solid ${account.color}`, outlineOffset: 2 } : undefined}
             title={showAccount ? account?.email : undefined}
           >
-            <Avatar
-              name={lastSender?.name}
-              email={lastSender?.email ?? "?"}
-              size={30}
-            />
+            <Avatar name={lastSender?.name} email={lastSender?.email ?? "?"} size={30} />
           </span>
           {checked && (
             <span className="absolute inset-0 flex items-center justify-center rounded-full bg-accent text-white">
@@ -121,56 +98,23 @@ export const ThreadRow = memo(function ThreadRow({
               </span>
             )}
             <span className="flex-1" />
-            <span
-              className={clsx(
-                "flex shrink-0 items-center gap-1.5",
-                !expanded && "group-hover:invisible",
-              )}
-            >
-              {thread.hasAttachments && (
-                <Paperclip
-                  className="size-3.5 text-faint"
-                  aria-label="Has attachments"
-                />
-              )}
-              {thread.flagged && (
-                <Pin
-                  className="size-3.5 fill-current text-accent"
-                  aria-label="Pinned"
-                />
-              )}
-              {unread && (
-                <span
-                  className="size-[7px] rounded-full bg-accent"
-                  aria-label="Unread"
-                />
-              )}
-              <span
-                className={clsx(
-                  "text-[11.5px] tabular-nums",
-                  unread ? "font-semibold text-accent" : "text-faint",
-                )}
-              >
+            <span className={clsx("flex shrink-0 items-center gap-1.5", !expanded && "group-hover:invisible")}>
+              {thread.hasAttachments && <Paperclip className="size-3.5 text-faint" aria-label="Has attachments" />}
+              {thread.flagged && <Pin className="size-3.5 fill-current text-accent" aria-label="Pinned" />}
+              {unread && <span className="size-[7px] rounded-full bg-accent" aria-label="Unread" />}
+              <span className={clsx("text-[11.5px] tabular-nums", unread ? "font-semibold text-accent" : "text-faint")}>
                 {formatListDate(thread.lastDate)}
               </span>
             </span>
           </div>
-          <div
-            className={clsx(
-              "truncate text-[13px] leading-[19px]",
-              unread ? "font-semibold text-fg" : "text-fg/85",
-            )}
-          >
+          <div className={clsx("truncate text-[13px] leading-[19px]", unread ? "font-semibold text-fg" : "text-fg/85")}>
             {thread.subject || "(no subject)"}
           </div>
         </div>
       </div>
 
       {expanded && (
-        <div
-          className="flex flex-col gap-2.5 pb-3 pl-[54px] pr-3"
-          data-testid="thread-row-details"
-        >
+        <div className="flex flex-col gap-2.5 pb-3 pl-[54px] pr-3" data-testid="thread-row-details">
           <p className="line-clamp-2 h-[38px] text-[13px] leading-[19px] text-muted">
             {thread.snippet || "No preview"}
           </p>
@@ -183,17 +127,9 @@ export const ThreadRow = memo(function ThreadRow({
               keys="D"
               onClick={() => onAction(thread.flagged ? "unpin" : "pin")}
             >
-              {thread.flagged ? (
-                <PinOff className="size-3.5" />
-              ) : (
-                <Pin className="size-3.5" />
-              )}
+              {thread.flagged ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
             </ActionChip>
-            <ActionChip
-              label="Reply"
-              keys="⇧R"
-              onClick={() => onAction("reply")}
-            >
+            <ActionChip label="Reply" keys="⇧R" onClick={() => onAction("reply")}>
               <Reply className="size-3.5" />
             </ActionChip>
           </div>
@@ -210,11 +146,7 @@ export const ThreadRow = memo(function ThreadRow({
             label={thread.flagged ? "Unpin (D)" : "Pin (D)"}
             onClick={() => onAction(thread.flagged ? "unpin" : "pin")}
           >
-            {thread.flagged ? (
-              <PinOff className="size-3.5" />
-            ) : (
-              <Pin className="size-3.5" />
-            )}
+            {thread.flagged ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
           </RowButton>
           <RowButton label="Trash (#)" onClick={() => onAction("trash")}>
             <Trash2 className="size-3.5" />
@@ -247,23 +179,13 @@ function ActionChip({
     >
       {children}
       {label}
-      <kbd className="rounded bg-hover px-1 font-sans text-[10.5px] text-muted">
-        {keys}
-      </kbd>
+      <kbd className="rounded bg-hover px-1 font-sans text-[10.5px] text-muted">{keys}</kbd>
     </button>
   );
 }
 
 /** A local draft in the Drafts mailbox: click to keep writing. */
-export function DraftRow({
-  draft,
-  onOpen,
-  onDelete,
-}: {
-  draft: Draft;
-  onOpen: () => void;
-  onDelete: () => void;
-}) {
+export function DraftRow({ draft, onOpen, onDelete }: { draft: Draft; onOpen: () => void; onDelete: () => void }) {
   const m = draft.message;
   const to = [...m.to, ...m.cc, ...m.bcc];
   return (
@@ -280,18 +202,14 @@ export function DraftRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-1.5">
           <span className="min-w-0 truncate text-[13.5px] font-medium text-fg">
-            {to.length
-              ? `To ${to.map((a) => firstName(a)).join(", ")}`
-              : "No recipients"}
+            {to.length ? `To ${to.map((a) => firstName(a)).join(", ")}` : "No recipients"}
           </span>
           <span className="flex-1" />
           <span className="shrink-0 text-[11.5px] text-faint group-hover:invisible">
             {formatListDate(draft.updatedAt)}
           </span>
         </div>
-        <div className="truncate text-[13px] leading-[19px] text-fg/90">
-          {m.subject || "(no subject)"}
-        </div>
+        <div className="truncate text-[13px] leading-[19px] text-fg/90">{m.subject || "(no subject)"}</div>
         <div className="truncate text-[12.5px] leading-[18px] text-muted">
           {m.text.replace(/\s+/g, " ").trim() || " "}
         </div>
@@ -305,15 +223,7 @@ export function DraftRow({
   );
 }
 
-function RowButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
+function RowButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       aria-label={label}

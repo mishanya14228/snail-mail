@@ -1,18 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { Draft, ThreadSummary } from "@/lib/types";
+import type { Account, Draft, ThreadSummary } from "@/lib/types";
 import { nextSelection, removesFrom } from "./actions";
 import { buildRows, displayOrder, draftRows, splitThreads } from "./sections";
+import { accountLabel } from "./ThreadList";
 
 const now = new Date(2026, 11, 9, 15, 30);
 const ts = (d: Date) => Math.floor(d.getTime() / 1000);
 
-function thread(
-  id: number,
-  date: Date,
-  flagged = false,
-  unread = false,
-  accountId = "a",
-): ThreadSummary {
+function thread(id: number, date: Date, flagged = false, unread = false, accountId = "a"): ThreadSummary {
   return {
     id,
     accountId,
@@ -39,24 +34,21 @@ describe("buildRows", () => {
     const { pinned, rest } = splitThreads(threads, true);
     expect(pinned.map((t) => t.id)).toEqual([2]);
     const rows = buildRows(rest, now);
-    expect(
-      rows.map((r) =>
-        r.type === "header"
-          ? `#${r.label}`
-          : r.type === "thread"
-            ? r.thread.id
-            : "d",
-      ),
-    ).toEqual(["#Today", 1, "#Yesterday", 3, "#Earlier", 4]);
+    expect(rows.map((r) => (r.type === "header" ? `#${r.label}` : r.type === "thread" ? r.thread.id : "d"))).toEqual([
+      "#Today",
+      1,
+      "#Yesterday",
+      3,
+      "#Earlier",
+      4,
+    ]);
     expect(displayOrder(threads, true).map((t) => t.id)).toEqual([2, 1, 3, 4]);
   });
 
   it("keeps pinned threads in date order elsewhere", () => {
     const { pinned, rest } = splitThreads(threads, false);
     expect(pinned).toEqual([]);
-    const headers = buildRows(rest, now).flatMap((r) =>
-      r.type === "header" ? [r.label] : [],
-    );
+    const headers = buildRows(rest, now).flatMap((r) => (r.type === "header" ? [r.label] : []));
     expect(headers).toEqual(["Today", "Yesterday", "Earlier"]);
     expect(displayOrder(threads, false).map((t) => t.id)).toEqual([1, 2, 3, 4]);
   });
@@ -82,24 +74,26 @@ describe("list filter", () => {
   });
 
   it("keeps the open thread listed after it has been read", () => {
-    expect(
-      ids(
-        splitThreads(threads, true, { unreadOnly: true, accountId: null }, 3)
-          .rest,
-      ),
-    ).toEqual([1, 3, 4]);
+    expect(ids(splitThreads(threads, true, { unreadOnly: true, accountId: null }, 3).rest)).toEqual([1, 3, 4]);
   });
 
-  it("an account chip narrows both the shelf and the list", () => {
+  it("the shelf adds pins from the Pins mailbox that the list has not loaded", () => {
+    const older = { ...thread(9, new Date(2026, 10, 1), true), accountId: "b" };
+    const { pinned } = splitThreads(threads, true, { unreadOnly: false, accountId: null }, null, [older, threads[1]]);
+    expect(ids(pinned)).toEqual([2, 5, 9]);
+    // An unpinned copy in the list wins over a stale one in Pins.
+    const unpinned = { ...threads[1], flagged: false };
+    expect(ids(splitThreads([unpinned], true, undefined, null, []).pinned)).toEqual([]);
+  });
+
+  it("an account filter narrows both the shelf and the list", () => {
     const { pinned, rest } = splitThreads(threads, true, {
       unreadOnly: false,
       accountId: "b",
     });
     expect(ids(pinned)).toEqual([2]);
     expect(ids(rest)).toEqual([4]);
-    expect(
-      ids(displayOrder(threads, true, { unreadOnly: true, accountId: "a" })),
-    ).toEqual([5, 1]);
+    expect(ids(displayOrder(threads, true, { unreadOnly: true, accountId: "a" }))).toEqual([5, 1]);
   });
 });
 
@@ -127,9 +121,7 @@ describe("draftRows", () => {
     expect(draftRows([])).toEqual([]);
     const rows = draftRows([draft("old", 10), draft("new", 20)]);
     expect(rows[0].type).toBe("header");
-    expect(
-      rows.slice(1).map((r) => (r.type === "draft" ? r.draft.id : "")),
-    ).toEqual(["new", "old"]);
+    expect(rows.slice(1).map((r) => (r.type === "draft" ? r.draft.id : ""))).toEqual(["new", "old"]);
   });
 });
 
@@ -168,5 +160,13 @@ describe("nextSelection", () => {
   it("keeps the selection when it is not affected", () => {
     expect(nextSelection(list, new Set([3]), 1)).toBe(1);
     expect(nextSelection(list, new Set([3]), null)).toBeNull();
+  });
+});
+
+describe("accountLabel", () => {
+  const acc = (id: string, email: string) => ({ id, email }) as Account;
+  it("names accounts by domain, or by address when the domain repeats", () => {
+    const all = [acc("1", "m.z@gmail.com"), acc("2", "m.z@wstlnk.com"), acc("3", "other@gmail.com")];
+    expect(all.map((a) => accountLabel(a, all))).toEqual(["m.z@gmail.com", "wstlnk.com", "other@gmail.com"]);
   });
 });

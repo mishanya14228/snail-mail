@@ -49,8 +49,7 @@ export const useMail = create<MailState>((set) => ({
   clearChecked: () => set({ checked: [], anchor: null }),
 
   listFilter: NO_FILTER,
-  setListFilter: (patch) =>
-    set((s) => ({ listFilter: { ...s.listFilter, ...patch } })),
+  setListFilter: (patch) => set((s) => ({ listFilter: { ...s.listFilter, ...patch } })),
 
   beforeSearch: null,
   setBeforeSearch: (beforeSearch) => set({ beforeSearch }),
@@ -62,8 +61,7 @@ export const useMail = create<MailState>((set) => ({
     set({ toasts: [{ ...t, id }] });
     return id;
   },
-  dismissToast: (id) =>
-    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
   helpOpen: false,
   setHelpOpen: (helpOpen) => set({ helpOpen }),

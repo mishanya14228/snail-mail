@@ -2,8 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // Runs against the in-memory mock backend (src/lib/mock/mail.ts); every page load starts fresh.
 
-const row = (page: Page, text: string) =>
-  page.getByTestId("thread-row").filter({ hasText: text }).first();
+const row = (page: Page, text: string) => page.getByTestId("thread-row").filter({ hasText: text }).first();
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -12,31 +11,22 @@ test.beforeEach(async ({ page }) => {
 
 test("opening a conversation shows its body", async ({ page }) => {
   // Acme is pinned in the mock data, so it sits on the shelf above the list.
-  await page
-    .getByTestId("pinned-card")
-    .filter({ hasText: "Acme rollout" })
-    .click();
-  await expect(page.getByTestId("thread-subject")).toHaveText(
-    "Acme rollout: SSO configuration",
-  );
+  await page.getByTestId("pinned-card").filter({ hasText: "Acme rollout" }).click();
+  await expect(page.getByTestId("thread-subject")).toHaveText("Acme rollout: SSO configuration");
   const body = page.getByTestId("message-body").last().frameLocator("iframe");
   await expect(body.getByText("finished the SAML setup")).toBeVisible();
 });
 
 test("E marks done and Undo restores", async ({ page }) => {
   await row(page, "Design review: new event editor").click();
-  await expect(page.getByTestId("thread-subject")).toHaveText(
-    "Design review: new event editor",
-  );
+  await expect(page.getByTestId("thread-subject")).toHaveText("Design review: new event editor");
 
   await page.keyboard.press("e");
   await expect(row(page, "Design review: new event editor")).toHaveCount(0);
   const toast = page.getByTestId("toast");
   await expect(toast).toContainText("Marked as done");
   // Selection moved on to the next conversation.
-  await expect(page.getByTestId("thread-subject")).not.toHaveText(
-    "Design review: new event editor",
-  );
+  await expect(page.getByTestId("thread-subject")).not.toHaveText("Design review: new event editor");
 
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(row(page, "Design review: new event editor")).toBeVisible();
@@ -51,16 +41,10 @@ test("pinning moves a conversation onto the pinned shelf", async ({ page }) => {
     .getByTestId("pinned-card")
     .filter({ hasText: "Calendar sync drops events" });
   await expect(card).toBeVisible();
-  await expect(
-    page
-      .getByTestId("thread-row")
-      .filter({ hasText: "Calendar sync drops events" }),
-  ).toHaveCount(0);
+  await expect(page.getByTestId("thread-row").filter({ hasText: "Calendar sync drops events" })).toHaveCount(0);
   // The card opens the conversation like a row does.
   await card.click();
-  await expect(page.getByTestId("thread-subject")).toContainText(
-    "Calendar sync drops events",
-  );
+  await expect(page.getByTestId("thread-subject")).toContainText("Calendar sync drops events");
 
   await page.getByTestId("mailbox-pins").click();
   await expect(page.getByTestId("mailbox-title")).toHaveText("Pins");
@@ -68,14 +52,10 @@ test("pinning moves a conversation onto the pinned shelf", async ({ page }) => {
   await expect(row(page, "Calendar sync drops events")).toBeVisible();
 });
 
-test("the open conversation unfolds with actions, and the list filters", async ({
-  page,
-}) => {
+test("the open conversation unfolds with actions, and the list filters", async ({ page }) => {
   const open = row(page, "Design review: new event editor");
   await open.click();
-  await expect(page.getByTestId("thread-subject")).toHaveText(
-    "Design review: new event editor",
-  );
+  await expect(page.getByTestId("thread-subject")).toHaveText("Design review: new event editor");
   const details = open.getByTestId("thread-row-details");
   await expect(details).toBeVisible();
   // Only the open row unfolds.
@@ -83,9 +63,7 @@ test("the open conversation unfolds with actions, and the list filters", async (
 
   await details.getByRole("button", { name: /Reply/ }).click();
   const composer = page.getByTestId("composer");
-  await expect(composer.getByLabel("Subject")).toHaveValue(
-    /Design review: new event editor/,
-  );
+  await expect(composer.getByLabel("Subject")).toHaveValue(/Design review: new event editor/);
   await page.keyboard.press("Escape");
 
   await details.getByRole("button", { name: /Done/ }).click();
@@ -98,22 +76,21 @@ test("the open conversation unfolds with actions, and the list filters", async (
   await page.getByRole("tab", { name: "Unread" }).click();
   await expect(read).toHaveCount(0);
   await expect(
-    page.locator(
-      '[data-testid="thread-row"][aria-selected="false"]:not(:has([aria-label="Unread"]))',
-    ),
+    page.locator('[data-testid="thread-row"][aria-selected="false"]:not(:has([aria-label="Unread"]))'),
   ).toHaveCount(0);
   await page.getByRole("tab", { name: "All" }).click();
   await expect(read).toBeVisible();
 
-  // An account chip keeps one account's conversations; pressing it again shows all.
-  const work = page
-    .getByTestId("list-filter")
-    .getByRole("button", { name: "alex", exact: true });
-  await work.click();
-  await expect(work).toHaveAttribute("aria-pressed", "true");
+  // The account menu keeps one account's conversations; "All accounts" shows them all again.
+  const menu = page.getByTestId("account-filter");
+  await expect(menu).toHaveText(/All accounts/);
+  await menu.click();
+  await page.getByRole("menuitemradio", { name: "northwind.dev" }).click();
+  await expect(menu).toHaveText(/northwind\.dev/);
   await expect(read).toHaveCount(0);
   await expect(row(page, "Calendar sync drops events")).toBeVisible();
-  await work.click();
+  await menu.click();
+  await page.getByRole("menuitemradio", { name: "All accounts" }).click();
   await expect(read).toBeVisible();
 });
 
