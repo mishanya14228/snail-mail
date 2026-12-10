@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Mailbox } from "@/lib/types";
+import { NO_FILTER, type ListFilter } from "./sections";
 
 export interface Toast {
   id: number;
@@ -14,6 +15,10 @@ interface MailState {
   anchor: number | null;
   setChecked: (ids: number[], anchor?: number | null) => void;
   clearChecked: () => void;
+
+  /** All / Unread and the account chips above the thread list; reset when the mailbox changes. */
+  listFilter: ListFilter;
+  setListFilter: (patch: Partial<ListFilter>) => void;
 
   /** Mailbox to return to when a search is cleared. */
   beforeSearch: Mailbox | null;
@@ -36,8 +41,16 @@ let toastId = 1;
 export const useMail = create<MailState>((set) => ({
   checked: [],
   anchor: null,
-  setChecked: (ids, anchor) => set((s) => ({ checked: ids, anchor: anchor === undefined ? s.anchor : anchor })),
+  setChecked: (ids, anchor) =>
+    set((s) => ({
+      checked: ids,
+      anchor: anchor === undefined ? s.anchor : anchor,
+    })),
   clearChecked: () => set({ checked: [], anchor: null }),
+
+  listFilter: NO_FILTER,
+  setListFilter: (patch) =>
+    set((s) => ({ listFilter: { ...s.listFilter, ...patch } })),
 
   beforeSearch: null,
   setBeforeSearch: (beforeSearch) => set({ beforeSearch }),
@@ -49,7 +62,8 @@ export const useMail = create<MailState>((set) => ({
     set({ toasts: [{ ...t, id }] });
     return id;
   },
-  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  dismissToast: (id) =>
+    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
   helpOpen: false,
   setHelpOpen: (helpOpen) => set({ helpOpen }),

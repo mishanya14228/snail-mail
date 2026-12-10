@@ -2,27 +2,207 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
-import { Check, CloudDownload, Mail, MailOpen, Pin, RefreshCw, Search, Trash2, X } from "lucide-react";
+import {
+  Check,
+  CloudDownload,
+  Mail,
+  MailOpen,
+  Pin,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { api, errorMessage } from "@/lib/ipc";
 import { useAccountMap } from "@/lib/queries";
 import { useUi } from "@/lib/store";
-import type { Mailbox, ThreadSummary } from "@/lib/types";
+import type { Account, Mailbox, ThreadSummary } from "@/lib/types";
 import { DragBar, EmptyState, IconButton, Spinner } from "@/components/ui";
 import { useMailActions } from "./actions";
-import { openDraft } from "./compose";
-import { flattenThreads, isInboxLike, mailboxTitle, useDrafts, useFolders, useThreads } from "./queries";
-import { buildRows, displayOrder, draftRows } from "./sections";
+import { openDraft, openReply } from "./compose";
+import { formatListDate } from "./format";
+import {
+  flattenThreads,
+  isInboxLike,
+  latestCachedMessage,
+  mailboxTitle,
+  useDrafts,
+  useFolders,
+  useThreads,
+} from "./queries";
+import { buildRows, draftRows, NO_FILTER, splitThreads } from "./sections";
 import { useMail } from "./store";
-import { DraftRow, ROW_HEIGHT, ThreadRow } from "./ThreadRow";
+import {
+  DRAFT_ROW_HEIGHT,
+  DraftRow,
+  EXPANDED_ROW_HEIGHT,
+  ROW_HEIGHT,
+  senders,
+  ThreadRow,
+  type RowAction,
+} from "./ThreadRow";
 
 const HEADER_HEIGHT = 30;
+/** Pinned cards shown above the list; the rest are one click away in Pins. */
+const SHELF_MAX = 4;
+
+/** All / Unread, plus one chip per account where conversations from several accounts mix. */
+function ListFilterBar({ accounts }: { accounts: Account[] }) {
+  const filter = useMail((s) => s.listFilter);
+  const setFilter = useMail((s) => s.setListFilter);
+  return (
+    <div
+      className="flex flex-wrap items-center gap-1.5 px-3 pb-2"
+      data-testid="list-filter"
+    >
+      <div
+        role="tablist"
+        aria-label="Show"
+        className="flex rounded-lg bg-hover p-0.5"
+      >
+        {[false, true].map((unreadOnly) => {
+          const on = filter.unreadOnly === unreadOnly;
+          return (
+            <button
+              key={String(unreadOnly)}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setFilter({ unreadOnly })}
+              className={clsx(
+                "rounded-md px-3 py-1 text-[12px] font-semibold transition-colors",
+                on
+                  ? "bg-elevated text-fg shadow-sm"
+                  : "text-muted hover:text-fg",
+              )}
+            >
+              {unreadOnly ? "Unread" : "All"}
+            </button>
+          );
+        })}
+      </div>
+      <span className="flex-1" />
+      {accounts.map((a) => {
+        const on = filter.accountId === a.id;
+        return (
+          <button
+            key={a.id}
+            type="button"
+            aria-pressed={on}
+            title={a.email}
+            onClick={() => setFilter({ accountId: on ? null : a.id })}
+            className={clsx(
+              "inline-flex h-7 max-w-[130px] items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium text-fg transition-colors",
+              on ? "border-accent bg-selected" : "border-line hover:bg-hover",
+            )}
+          >
+            <span
+              className="size-[7px] shrink-0 rounded-full"
+              style={{ backgroundColor: a.color }}
+            />
+            <span className="truncate">{a.email.split("@")[0]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Pinned conversations as cards above the list, in inbox-like mailboxes. */
+function PinnedShelf({
+  threads,
+  accounts,
+  showAccount,
+  selectedId,
+  onOpen,
+}: {
+  threads: ThreadSummary[];
+  accounts: Map<string, Account>;
+  showAccount: boolean;
+  selectedId: number | null;
+  onOpen: (t: ThreadSummary, e: React.MouseEvent) => void;
+}) {
+  const setMailbox = useUi((s) => s.setMailbox);
+  const shown = threads.slice(0, SHELF_MAX);
+  const more = threads.length - shown.length;
+  return (
+    <div className="border-b border-line px-3 pb-3" data-testid="pinned-shelf">
+      <div className="flex items-center gap-1.5 px-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+        <Pin className="size-3" />
+        Pinned
+        <span className="flex-1" />
+        {more > 0 && (
+          <button
+            type="button"
+            onClick={() => setMailbox({ kind: "pins" })}
+            className="rounded px-1 text-[11.5px] font-medium normal-case tracking-normal text-accent hover:bg-accent-soft"
+          >
+            {more} more
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {shown.map((t) => {
+          const account = accounts.get(t.accountId);
+          const unread = t.unreadCount > 0;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              data-testid="pinned-card"
+              aria-current={t.id === selectedId}
+              onClick={(e) => onOpen(t, e)}
+              className={clsx(
+                "flex min-w-0 flex-col gap-1 rounded-xl bg-pin-bg px-2.5 py-2 text-left transition-shadow",
+                t.id === selectedId
+                  ? "ring-2 ring-accent"
+                  : "ring-1 ring-pin-line hover:ring-pin-fg/40",
+              )}
+            >
+              <span className="flex w-full items-center gap-1.5 text-[11.5px] font-semibold text-pin-fg">
+                {showAccount && account && (
+                  <span
+                    className="size-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: account.color }}
+                  />
+                )}
+                <span className="min-w-0 flex-1 truncate">
+                  {senders(t, account?.email)}
+                </span>
+                {unread && (
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-accent"
+                    aria-label="Unread"
+                  />
+                )}
+                <span className="shrink-0 font-medium tabular-nums">
+                  {formatListDate(t.lastDate)}
+                </span>
+              </span>
+              <span
+                className={clsx(
+                  "line-clamp-2 text-[12.5px] leading-[17px] text-fg",
+                  unread ? "font-semibold" : "font-medium",
+                )}
+              >
+                {t.subject || "(no subject)"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function SearchField() {
   const mailbox = useUi((s) => s.mailbox);
   const setMailbox = useUi((s) => s.setMailbox);
   const tick = useMail((s) => s.focusSearchTick);
   const ref = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState(mailbox.kind === "search" ? mailbox.query : "");
+  const [value, setValue] = useState(
+    mailbox.kind === "search" ? mailbox.query : "",
+  );
 
   useEffect(() => {
     if (mailbox.kind !== "search") setValue("");
@@ -38,7 +218,8 @@ function SearchField() {
   const restore = () => {
     const { beforeSearch, setBeforeSearch } = useMail.getState();
     setValue("");
-    if (mailbox.kind === "search") setMailbox(beforeSearch ?? { kind: "unified", role: "inbox" });
+    if (mailbox.kind === "search")
+      setMailbox(beforeSearch ?? { kind: "unified", role: "inbox" });
     setBeforeSearch(null);
     ref.current?.blur();
   };
@@ -54,7 +235,8 @@ function SearchField() {
           if (e.key === "Enter") {
             const q = value.trim();
             if (!q) return restore();
-            if (mailbox.kind !== "search") useMail.getState().setBeforeSearch(mailbox);
+            if (mailbox.kind !== "search")
+              useMail.getState().setBeforeSearch(mailbox);
             setMailbox({ kind: "search", query: q, accountId: null });
           } else if (e.key === "Escape") {
             e.preventDefault();
@@ -78,39 +260,74 @@ function SearchField() {
   );
 }
 
-function BulkBar({ ids, threads }: { ids: number[]; threads: ThreadSummary[] }) {
+function BulkBar({
+  ids,
+  threads,
+}: {
+  ids: number[];
+  threads: ThreadSummary[];
+}) {
   const { act } = useMailActions();
   const clear = useMail((s) => s.clearChecked);
   const chosen = threads.filter((t) => ids.includes(t.id));
   const anyUnread = chosen.some((t) => t.unreadCount > 0);
   const allPinned = chosen.length > 0 && chosen.every((t) => t.flagged);
   return (
-    <div className="flex h-8 items-center gap-1 rounded-md bg-selected px-1.5" data-testid="bulk-bar">
+    <div
+      className="flex h-8 items-center gap-1 rounded-md bg-selected px-1.5"
+      data-testid="bulk-bar"
+    >
       <IconButton size="sm" label="Clear selection (Esc)" onClick={clear}>
         <X className="size-3.5" />
       </IconButton>
-      <span className="flex-1 text-[12.5px] font-medium text-accent">{ids.length} selected</span>
-      <IconButton size="sm" label="Done (E)" onClick={() => act(ids, { kind: "done" })}>
+      <span className="flex-1 text-[12.5px] font-medium text-accent">
+        {ids.length} selected
+      </span>
+      <IconButton
+        size="sm"
+        label="Done (E)"
+        onClick={() => act(ids, { kind: "done" })}
+      >
         <Check className="size-4" />
       </IconButton>
-      <IconButton size="sm" label={allPinned ? "Unpin (D)" : "Pin (D)"} onClick={() => act(ids, { kind: allPinned ? "unpin" : "pin" })}>
+      <IconButton
+        size="sm"
+        label={allPinned ? "Unpin (D)" : "Pin (D)"}
+        onClick={() => act(ids, { kind: allPinned ? "unpin" : "pin" })}
+      >
         <Pin className="size-4" />
       </IconButton>
       <IconButton
         size="sm"
         label={anyUnread ? "Mark as read (U)" : "Mark as unread (U)"}
-        onClick={() => act(ids, { kind: anyUnread ? "markRead" : "markUnread" })}
+        onClick={() =>
+          act(ids, { kind: anyUnread ? "markRead" : "markUnread" })
+        }
       >
-        {anyUnread ? <MailOpen className="size-4" /> : <Mail className="size-4" />}
+        {anyUnread ? (
+          <MailOpen className="size-4" />
+        ) : (
+          <Mail className="size-4" />
+        )}
       </IconButton>
-      <IconButton size="sm" label="Trash (#)" onClick={() => act(ids, { kind: "trash" })}>
+      <IconButton
+        size="sm"
+        label="Trash (#)"
+        onClick={() => act(ids, { kind: "trash" })}
+      >
         <Trash2 className="size-4" />
       </IconButton>
     </div>
   );
 }
 
-function SearchStatus({ mailbox, count }: { mailbox: Extract<Mailbox, { kind: "search" }>; count: number }) {
+function SearchStatus({
+  mailbox,
+  count,
+}: {
+  mailbox: Extract<Mailbox, { kind: "search" }>;
+  count: number;
+}) {
   const qc = useQueryClient();
   const [state, setState] = useState<"idle" | "busy" | string>("idle");
   useEffect(() => setState("idle"), [mailbox.query]);
@@ -125,16 +342,27 @@ function SearchStatus({ mailbox, count }: { mailbox: Extract<Mailbox, { kind: "s
           onClick={async () => {
             setState("busy");
             try {
-              const n = await api.mail.searchServer(mailbox.query, mailbox.accountId);
+              const n = await api.mail.searchServer(
+                mailbox.query,
+                mailbox.accountId,
+              );
               await qc.invalidateQueries({ queryKey: ["threads"] });
-              setState(n > 0 ? `Found ${n} more on the server` : "Nothing more on the server");
+              setState(
+                n > 0
+                  ? `Found ${n} more on the server`
+                  : "Nothing more on the server",
+              );
             } catch (e) {
               setState(errorMessage(e));
             }
           }}
           className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium text-accent hover:bg-accent-soft disabled:opacity-60"
         >
-          {state === "busy" ? <Spinner className="size-3" /> : <CloudDownload className="size-3.5" />}
+          {state === "busy" ? (
+            <Spinner className="size-3" />
+          ) : (
+            <CloudDownload className="size-3.5" />
+          )}
           Search on server
         </button>
       ) : (
@@ -149,6 +377,7 @@ export function ThreadList() {
   const selectedId = useUi((s) => s.selectedThreadId);
   const selectThread = useUi((s) => s.selectThread);
   const checked = useMail((s) => s.checked);
+  const filter = useMail((s) => s.listFilter);
   const { data: folders } = useFolders();
   const accounts = useAccountMap();
   const query = useThreads(mailbox);
@@ -156,33 +385,75 @@ export function ThreadList() {
   const [syncing, setSyncing] = useState(false);
   const qc = useQueryClient();
 
-  const threads = useMemo(() => flattenThreads(query.data?.pages), [query.data]);
+  const threads = useMemo(
+    () => flattenThreads(query.data?.pages),
+    [query.data],
+  );
   const lift = isInboxLike(mailbox);
   const { data: drafts } = useDrafts();
   // The Drafts mailbox also lists local drafts that are still being written.
   const localDrafts = useMemo(() => {
-    const isDrafts = (mailbox.kind === "unified" || mailbox.kind === "accountRole") && mailbox.role === "drafts";
+    const isDrafts =
+      (mailbox.kind === "unified" || mailbox.kind === "accountRole") &&
+      mailbox.role === "drafts";
     if (!isDrafts || !drafts) return [];
-    return mailbox.kind === "accountRole" ? drafts.filter((d) => d.message.accountId === mailbox.accountId) : drafts;
+    return mailbox.kind === "accountRole"
+      ? drafts.filter((d) => d.message.accountId === mailbox.accountId)
+      : drafts;
   }, [mailbox, drafts]);
-  const rows = useMemo(() => [...draftRows(localDrafts), ...buildRows(threads, lift)], [localDrafts, threads, lift]);
-  const ordered = useMemo(() => displayOrder(threads, lift), [threads, lift]);
-  // Account stripes only where conversations from several accounts mix.
-  const multiAccount = accounts.size > 1 && (mailbox.kind === "unified" || mailbox.kind === "pins" || mailbox.kind === "search");
+  const { pinned, rest } = useMemo(
+    () => splitThreads(threads, lift, filter, selectedId),
+    [threads, lift, filter, selectedId],
+  );
+  const rows = useMemo(
+    () => [...draftRows(localDrafts), ...buildRows(rest)],
+    [localDrafts, rest],
+  );
+  const ordered = useMemo(() => [...pinned, ...rest], [pinned, rest]);
+  // Account rings and chips only where conversations from several accounts mix.
+  const multiAccount =
+    accounts.size > 1 &&
+    (mailbox.kind === "unified" ||
+      mailbox.kind === "pins" ||
+      mailbox.kind === "search");
+  const accountList = useMemo(
+    () => [...accounts.values()].sort((a, b) => a.position - b.position),
+    [accounts],
+  );
+  // The open conversation unfolds in place, unless several are checked.
+  const expandedId = checked.length === 0 ? selectedId : null;
+
+  // A filter belongs to the mailbox it was set in.
+  const mailboxKey = JSON.stringify(mailbox);
+  useEffect(() => {
+    useMail.getState().setListFilter(NO_FILTER);
+  }, [mailboxKey]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (i) => (rows[i]?.type === "header" ? HEADER_HEIGHT : ROW_HEIGHT),
+    estimateSize: (i) => {
+      const row = rows[i];
+      if (row?.type === "header") return HEADER_HEIGHT;
+      if (row?.type === "draft") return DRAFT_ROW_HEIGHT;
+      return row?.thread.id === expandedId ? EXPANDED_ROW_HEIGHT : ROW_HEIGHT;
+    },
     getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 8,
   });
 
+  // Row heights change as the open conversation unfolds.
+  useEffect(() => {
+    virtualizer.measure();
+  }, [expandedId, virtualizer]);
+
   // Keep the selected thread in view during keyboard navigation.
   useEffect(() => {
     if (selectedId === null) return;
-    const idx = rows.findIndex((r) => r.type === "thread" && r.thread.id === selectedId);
+    const idx = rows.findIndex(
+      (r) => r.type === "thread" && r.thread.id === selectedId,
+    );
     if (idx >= 0) virtualizer.scrollToIndex(idx, { align: "auto" });
   }, [selectedId, rows, virtualizer]);
 
@@ -202,7 +473,12 @@ export function ThreadList() {
       return;
     }
     const key = JSON.stringify(mailbox);
-    if (mailbox.kind === "search" || olderAsked.current.has(key) || rows.length === 0) return;
+    if (
+      mailbox.kind === "search" ||
+      olderAsked.current.has(key) ||
+      rows.length === 0
+    )
+      return;
     olderAsked.current.add(key);
     api.mail
       .loadOlder(mailbox)
@@ -216,8 +492,15 @@ export function ThreadList() {
     (thread: ThreadSummary, e: React.MouseEvent) => {
       const state = useMail.getState();
       if (e.metaKey || e.ctrlKey) {
-        const base = state.checked.length === 0 && selectedId !== null && selectedId !== thread.id ? [selectedId] : state.checked;
-        const next = base.includes(thread.id) ? base.filter((id) => id !== thread.id) : [...base, thread.id];
+        const base =
+          state.checked.length === 0 &&
+          selectedId !== null &&
+          selectedId !== thread.id
+            ? [selectedId]
+            : state.checked;
+        const next = base.includes(thread.id)
+          ? base.filter((id) => id !== thread.id)
+          : [...base, thread.id];
         state.setChecked(next, thread.id);
         return;
       }
@@ -227,7 +510,10 @@ export function ThreadList() {
         const b = ordered.findIndex((t) => t.id === thread.id);
         if (a >= 0 && b >= 0) {
           const [lo, hi] = a < b ? [a, b] : [b, a];
-          state.setChecked(ordered.slice(lo, hi + 1).map((t) => t.id), anchor);
+          state.setChecked(
+            ordered.slice(lo, hi + 1).map((t) => t.id),
+            anchor,
+          );
           return;
         }
       }
@@ -238,23 +524,44 @@ export function ThreadList() {
     [ordered, selectedId, selectThread],
   );
 
+  const onRowAction = useCallback(
+    (thread: ThreadSummary, kind: RowAction) => {
+      if (kind !== "reply") return act([thread.id], { kind });
+      const id = latestCachedMessage(qc, thread.id);
+      if (id !== null) openReply(id, "reply");
+    },
+    [act, qc],
+  );
+
   const title = mailboxTitle(mailbox, folders);
   const accountLabel =
     mailbox.kind === "accountRole"
       ? accounts.get(mailbox.accountId)?.email
       : mailbox.kind === "folder"
-        ? accounts.get(folders?.find((f) => f.id === mailbox.folderId)?.accountId ?? "")?.email
+        ? accounts.get(
+            folders?.find((f) => f.id === mailbox.folderId)?.accountId ?? "",
+          )?.email
         : undefined;
 
   return (
-    <section className="flex w-[384px] shrink-0 flex-col border-r border-line bg-bg" aria-label="Conversations">
+    <section
+      className="flex w-[420px] shrink-0 flex-col border-r border-line bg-bg"
+      aria-label="Conversations"
+    >
       <DragBar className="gap-2 pl-5 pr-3">
         <div data-tauri-drag-region className="min-w-0 flex-1">
-          <h1 data-tauri-drag-region className="truncate text-[17px] font-semibold leading-tight" data-testid="mailbox-title">
+          <h1
+            data-tauri-drag-region
+            className="truncate text-[17px] font-semibold leading-tight"
+            data-testid="mailbox-title"
+          >
             {title}
           </h1>
           {accountLabel && (
-            <div data-tauri-drag-region className="truncate text-[11px] text-faint">
+            <div
+              data-tauri-drag-region
+              className="truncate text-[11px] text-faint"
+            >
               {accountLabel}
             </div>
           )}
@@ -275,29 +582,76 @@ export function ThreadList() {
         </IconButton>
       </DragBar>
 
-      <div className="px-3 pb-2">{checked.length > 0 ? <BulkBar ids={checked} threads={threads} /> : <SearchField />}</div>
-      {mailbox.kind === "search" && !query.isLoading && <SearchStatus mailbox={mailbox} count={threads.length} />}
+      <div className="px-3 pb-2">
+        {checked.length > 0 ? (
+          <BulkBar ids={checked} threads={threads} />
+        ) : (
+          <SearchField />
+        )}
+      </div>
+      {mailbox.kind === "search" ? (
+        !query.isLoading && (
+          <SearchStatus mailbox={mailbox} count={threads.length} />
+        )
+      ) : (
+        <ListFilterBar accounts={multiAccount ? accountList : []} />
+      )}
+      {pinned.length > 0 && (
+        <PinnedShelf
+          threads={pinned}
+          accounts={accounts}
+          showAccount={multiAccount}
+          selectedId={selectedId}
+          onOpen={onRowClick}
+        />
+      )}
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto pb-2" role="listbox" aria-label={title} aria-multiselectable>
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto pb-2"
+        role="listbox"
+        aria-label={title}
+        aria-multiselectable
+      >
         {query.isLoading ? (
           <div className="flex justify-center pt-10 text-faint">
             <Spinner />
           </div>
         ) : query.isError ? (
-          <EmptyState title="Couldn't load conversations">{errorMessage(query.error)}</EmptyState>
+          <EmptyState title="Couldn't load conversations">
+            {errorMessage(query.error)}
+          </EmptyState>
         ) : rows.length === 0 ? (
-          <MailboxEmpty mailbox={mailbox} />
+          filter.unreadOnly ? (
+            <EmptyState title="Nothing unread">
+              You're caught up here.
+            </EmptyState>
+          ) : pinned.length === 0 ? (
+            <MailboxEmpty mailbox={mailbox} />
+          ) : null
         ) : (
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+          <div
+            style={{ height: virtualizer.getTotalSize(), position: "relative" }}
+          >
             {items.map((vi) => {
               const row = rows[vi.index];
               return (
                 <div
                   key={vi.key}
-                  style={{ position: "absolute", top: 0, left: 0, right: 0, height: vi.size, transform: `translateY(${vi.start}px)` }}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: vi.size,
+                    transform: `translateY(${vi.start}px)`,
+                  }}
                 >
                   {row.type === "header" ? (
-                    <div data-testid="section-header" className="flex h-full items-end px-5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-faint">
+                    <div
+                      data-testid="section-header"
+                      className="flex h-full items-end px-5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-faint"
+                    >
                       {row.label}
                     </div>
                   ) : row.type === "draft" ? (
@@ -308,20 +662,23 @@ export function ThreadList() {
                         onDelete={() =>
                           api.mail
                             .deleteDraft(row.draft.id)
-                            .finally(() => qc.invalidateQueries({ queryKey: ["drafts"] }))
+                            .finally(() =>
+                              qc.invalidateQueries({ queryKey: ["drafts"] }),
+                            )
                         }
                       />
                     </div>
                   ) : (
-                    <div className="pt-1">
+                    <div className="pb-0.5 h-full">
                       <ThreadRow
                         thread={row.thread}
                         account={accounts.get(row.thread.accountId)}
                         showAccount={multiAccount}
                         selected={row.thread.id === selectedId}
                         checked={checked.includes(row.thread.id)}
+                        expanded={row.thread.id === expandedId}
                         onClick={(e) => onRowClick(row.thread, e)}
-                        onAction={(kind) => act([row.thread.id], { kind })}
+                        onAction={(kind) => onRowAction(row.thread, kind)}
                       />
                     </div>
                   )}
@@ -355,8 +712,21 @@ function MailboxEmpty({ mailbox }: { mailbox: Mailbox }) {
       </EmptyState>
     );
   }
-  if (mailbox.kind === "search") return <EmptyState title="No results">Try other words, or search on the server.</EmptyState>;
+  if (mailbox.kind === "search")
+    return (
+      <EmptyState title="No results">
+        Try other words, or search on the server.
+      </EmptyState>
+    );
   if (mailbox.kind === "pins")
-    return <EmptyState title="No pins">Press D on a conversation to pin it here.</EmptyState>;
-  return <EmptyState title="Nothing here">No conversations in this mailbox.</EmptyState>;
+    return (
+      <EmptyState title="No pins">
+        Press D on a conversation to pin it here.
+      </EmptyState>
+    );
+  return (
+    <EmptyState title="Nothing here">
+      No conversations in this mailbox.
+    </EmptyState>
+  );
 }

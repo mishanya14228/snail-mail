@@ -10,7 +10,12 @@ import type { ThreadDetail, ThreadPage, ThreadSummary } from "@/lib/types";
 import { useMailActions } from "./actions";
 import { Composer } from "./Composer";
 import { openComposer, openReply, useComposer } from "./compose";
-import { flattenThreads, isInboxLike, threadsKey } from "./queries";
+import {
+  flattenThreads,
+  isInboxLike,
+  latestCachedMessage,
+  threadsKey,
+} from "./queries";
 import { ReadingPane } from "./ReadingPane";
 import { displayOrder } from "./sections";
 import { ShortcutHelp } from "./ShortcutHelp";
@@ -22,7 +27,8 @@ import type { ReplyMode } from "./reply";
 function isTyping(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
-    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+    (target.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
   );
 }
 
@@ -35,8 +41,16 @@ function useMailHotkeys() {
 
   const list = (): ThreadSummary[] => {
     const { mailbox } = useUi.getState();
-    const data = qc.getQueryData<InfiniteData<ThreadPage, number>>(threadsKey(mailbox));
-    return displayOrder(flattenThreads(data?.pages), isInboxLike(mailbox));
+    const data = qc.getQueryData<InfiniteData<ThreadPage, number>>(
+      threadsKey(mailbox),
+    );
+    const { listFilter } = useMail.getState();
+    return displayOrder(
+      flattenThreads(data?.pages),
+      isInboxLike(mailbox),
+      listFilter,
+      useUi.getState().selectedThreadId,
+    );
   };
   const targets = (): number[] => {
     const checked = useMail.getState().checked;
@@ -49,16 +63,18 @@ function useMailHotkeys() {
     if (threads.length === 0) return;
     const sel = useUi.getState().selectedThreadId;
     const idx = threads.findIndex((t) => t.id === sel);
-    const next = idx < 0 ? (delta > 0 ? 0 : threads.length - 1) : Math.min(threads.length - 1, Math.max(0, idx + delta));
+    const next =
+      idx < 0
+        ? delta > 0
+          ? 0
+          : threads.length - 1
+        : Math.min(threads.length - 1, Math.max(0, idx + delta));
     useMail.getState().clearChecked();
     useUi.getState().selectThread(threads[next].id);
   };
   const latestMessage = (): number | null => {
     const sel = useUi.getState().selectedThreadId;
-    if (sel === null) return null;
-    const hit = qc.getQueriesData<ThreadDetail>({ queryKey: ["thread", sel] }).find(([, d]) => d?.messages?.length);
-    const msgs = hit?.[1]?.messages;
-    return msgs ? msgs[msgs.length - 1].id : null;
+    return sel === null ? null : latestCachedMessage(qc, sel);
   };
   const reply = (mode: ReplyMode) => {
     const id = latestMessage();
@@ -89,7 +105,8 @@ function useMailHotkeys() {
       e: () => act(targets(), { kind: "done" }),
       d: () => {
         const ids = targets();
-        const allPinned = ids.length > 0 && summaries(ids).every((t) => t.flagged);
+        const allPinned =
+          ids.length > 0 && summaries(ids).every((t) => t.flagged);
         act(ids, { kind: allPinned ? "unpin" : "pin" });
       },
       "#": () => act(targets(), { kind: "trash" }),
@@ -109,7 +126,8 @@ function useMailHotkeys() {
       "/": () => useMail.getState().focusSearch(),
       "?": () => useMail.getState().setHelpOpen(true),
       escape: () => {
-        if (useMail.getState().checked.length) useMail.getState().clearChecked();
+        if (useMail.getState().checked.length)
+          useMail.getState().clearChecked();
         else useUi.getState().selectThread(null);
       },
     },
@@ -120,7 +138,12 @@ function useMailHotkeys() {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === "z" && !isTyping(e.target)) {
+      if (
+        e.metaKey &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === "z" &&
+        !isTyping(e.target)
+      ) {
         e.preventDefault();
         undoLast();
       }
@@ -139,9 +162,17 @@ function useThreadCommands() {
   const commands = useMemo<PaletteCommand[]>(() => {
     if (selected === null) return [];
     const flagged = () =>
-      qc.getQueriesData<ThreadDetail>({ queryKey: ["thread", selected] }).find(([, d]) => d?.thread)?.[1]?.thread.flagged ?? false;
+      qc
+        .getQueriesData<ThreadDetail>({ queryKey: ["thread", selected] })
+        .find(([, d]) => d?.thread)?.[1]?.thread.flagged ?? false;
     return [
-      { id: "thread-done", group: "Conversation", title: "Mark as done", shortcut: "E", run: () => act([selected], { kind: "done" }) },
+      {
+        id: "thread-done",
+        group: "Conversation",
+        title: "Mark as done",
+        shortcut: "E",
+        run: () => act([selected], { kind: "done" }),
+      },
       {
         id: "thread-pin",
         group: "Conversation",
@@ -150,9 +181,27 @@ function useThreadCommands() {
         keywords: ["flag", "star"],
         run: () => act([selected], { kind: flagged() ? "unpin" : "pin" }),
       },
-      { id: "thread-trash", group: "Conversation", title: "Move to Trash", shortcut: "#", run: () => act([selected], { kind: "trash" }) },
-      { id: "thread-unread", group: "Conversation", title: "Mark as unread", shortcut: "U", run: () => act([selected], { kind: "markUnread" }) },
-      { id: "thread-spam", group: "Conversation", title: "Report spam", shortcut: "!", run: () => act([selected], { kind: "spam" }) },
+      {
+        id: "thread-trash",
+        group: "Conversation",
+        title: "Move to Trash",
+        shortcut: "#",
+        run: () => act([selected], { kind: "trash" }),
+      },
+      {
+        id: "thread-unread",
+        group: "Conversation",
+        title: "Mark as unread",
+        shortcut: "U",
+        run: () => act([selected], { kind: "markUnread" }),
+      },
+      {
+        id: "thread-spam",
+        group: "Conversation",
+        title: "Report spam",
+        shortcut: "!",
+        run: () => act([selected], { kind: "spam" }),
+      },
     ];
   }, [selected, act, qc]);
   usePaletteCommands("mail-thread", commands);
