@@ -1,0 +1,127 @@
+//! Mail: folders, threads, bodies, actions, compose and attachments.
+
+use std::path::PathBuf;
+
+use snail_core::Error;
+use snail_core::mail::compose::ReplyMode;
+use snail_core::models::{
+    ActionResult, ComposeSeed, Draft, Folder, MailAction, Mailbox, MessageBody, OutgoingMessage, ThreadDetail,
+    ThreadPage,
+};
+use tauri::{AppHandle, State};
+use tauri_plugin_opener::OpenerExt;
+
+use super::CmdResult;
+use crate::AppState;
+
+#[tauri::command]
+pub async fn mail_folders(state: State<'_, AppState>) -> CmdResult<Vec<Folder>> {
+    state.core.folders().await
+}
+
+#[tauri::command]
+pub async fn mail_threads(state: State<'_, AppState>, mailbox: Mailbox, offset: i64, limit: i64) -> CmdResult<ThreadPage> {
+    state.core.threads(mailbox, offset.max(0), limit.clamp(1, 500)).await
+}
+
+#[tauri::command]
+pub async fn mail_thread(state: State<'_, AppState>, thread_id: i64, mailbox: Option<Mailbox>) -> CmdResult<ThreadDetail> {
+    state.core.thread(thread_id, mailbox).await
+}
+
+#[tauri::command]
+pub async fn mail_body(state: State<'_, AppState>, message_id: i64, allow_remote: bool) -> CmdResult<MessageBody> {
+    state.core.message_body(message_id, allow_remote).await
+}
+
+#[tauri::command]
+pub async fn mail_action(
+    state: State<'_, AppState>,
+    thread_ids: Vec<i64>,
+    action: MailAction,
+    mailbox: Option<Mailbox>,
+) -> CmdResult<ActionResult> {
+    state.core.thread_action(thread_ids, action, mailbox).await
+}
+
+#[tauri::command]
+pub async fn mail_message_action(
+    state: State<'_, AppState>,
+    message_ids: Vec<i64>,
+    action: MailAction,
+) -> CmdResult<ActionResult> {
+    state.core.message_action(message_ids, action).await
+}
+
+#[tauri::command]
+pub async fn mail_undo(state: State<'_, AppState>, token: String) -> CmdResult<()> {
+    state.core.undo(&token).await
+}
+
+#[tauri::command]
+pub async fn mail_load_older(state: State<'_, AppState>, mailbox: Mailbox) -> CmdResult<usize> {
+    state.core.load_older(mailbox).await
+}
+
+#[tauri::command]
+pub async fn mail_open_folder(state: State<'_, AppState>, folder_id: i64) -> CmdResult<()> {
+    state.core.open_folder(folder_id).await
+}
+
+#[tauri::command]
+pub async fn mail_search_server(
+    state: State<'_, AppState>,
+    query: String,
+    account_id: Option<String>,
+) -> CmdResult<usize> {
+    state.core.search_server(&query, account_id).await
+}
+
+#[tauri::command]
+pub async fn mail_compose_seed(state: State<'_, AppState>, message_id: i64, mode: String) -> CmdResult<ComposeSeed> {
+    state.core.compose_seed(message_id, ReplyMode::parse(&mode)?).await
+}
+
+#[tauri::command]
+pub async fn mail_send(state: State<'_, AppState>, message: OutgoingMessage) -> CmdResult<()> {
+    state.core.send_message(message).await
+}
+
+#[tauri::command]
+pub async fn mail_drafts(state: State<'_, AppState>) -> CmdResult<Vec<Draft>> {
+    state.core.drafts().await
+}
+
+#[tauri::command]
+pub async fn mail_draft_save(state: State<'_, AppState>, id: Option<String>, message: OutgoingMessage) -> CmdResult<Draft> {
+    state.core.save_draft(id, message).await
+}
+
+#[tauri::command]
+pub async fn mail_draft_delete(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    state.core.delete_draft(&id).await
+}
+
+/// Writes the attachment to a private temporary folder and opens it with its default app.
+#[tauri::command]
+pub async fn mail_attachment_open(app: AppHandle, state: State<'_, AppState>, message_id: i64, index: usize) -> CmdResult<()> {
+    let path = state.core.attachment_file(message_id, index).await?;
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| Error::Other(format!("Could not open the attachment: {e}")))
+}
+
+/// Saves to a path the user picked in the save dialog.
+#[tauri::command]
+pub async fn mail_attachment_save(state: State<'_, AppState>, message_id: i64, index: usize, path: String) -> CmdResult<()> {
+    let path = PathBuf::from(path);
+    if !path.is_absolute() {
+        return Err(Error::Invalid("Choose where to save the file".into()));
+    }
+    state.core.save_attachment(message_id, index, &path).await
+}
+
+#[tauri::command]
+pub async fn mail_unread_count(state: State<'_, AppState>) -> CmdResult<i64> {
+    state.core.unread_count().await
+}

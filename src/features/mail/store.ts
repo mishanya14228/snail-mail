@@ -1,0 +1,59 @@
+import { create } from "zustand";
+import type { Mailbox } from "@/lib/types";
+
+export interface Toast {
+  id: number;
+  message: string;
+  undoToken?: string | null;
+  tone?: "default" | "error";
+}
+
+interface MailState {
+  /** Threads checked for bulk actions (⌘-click / ⇧-click). */
+  checked: number[];
+  anchor: number | null;
+  setChecked: (ids: number[], anchor?: number | null) => void;
+  clearChecked: () => void;
+
+  /** Mailbox to return to when a search is cleared. */
+  beforeSearch: Mailbox | null;
+  setBeforeSearch: (m: Mailbox | null) => void;
+
+  toasts: Toast[];
+  pushToast: (t: Omit<Toast, "id">) => number;
+  dismissToast: (id: number) => void;
+
+  helpOpen: boolean;
+  setHelpOpen: (open: boolean) => void;
+
+  /** Bumped to ask the search field to take focus. */
+  focusSearchTick: number;
+  focusSearch: () => void;
+}
+
+let toastId = 1;
+
+export const useMail = create<MailState>((set) => ({
+  checked: [],
+  anchor: null,
+  setChecked: (ids, anchor) => set((s) => ({ checked: ids, anchor: anchor === undefined ? s.anchor : anchor })),
+  clearChecked: () => set({ checked: [], anchor: null }),
+
+  beforeSearch: null,
+  setBeforeSearch: (beforeSearch) => set({ beforeSearch }),
+
+  toasts: [],
+  pushToast: (t) => {
+    const id = toastId++;
+    // One toast at a time keeps the undo target unambiguous.
+    set({ toasts: [{ ...t, id }] });
+    return id;
+  },
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+
+  helpOpen: false,
+  setHelpOpen: (helpOpen) => set({ helpOpen }),
+
+  focusSearchTick: 0,
+  focusSearch: () => set((s) => ({ focusSearchTick: s.focusSearchTick + 1 })),
+}));

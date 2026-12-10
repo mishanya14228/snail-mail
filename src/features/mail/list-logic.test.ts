@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import type { Draft, ThreadSummary } from "@/lib/types";
+import { nextSelection, removesFrom } from "./actions";
+import { buildRows, displayOrder, draftRows } from "./sections";
+
+const now = new Date(2026, 11, 9, 15, 30);
+const ts = (d: Date) => Math.floor(d.getTime() / 1000);
+
+function thread(id: number, date: Date, flagged = false): ThreadSummary {
+  return {
+    id,
+    accountId: "a",
+    subject: `t${id}`,
+    snippet: "",
+    participants: [],
+    lastDate: ts(date),
+    messageCount: 1,
+    unreadCount: 0,
+    flagged,
+    hasAttachments: false,
+  };
+}
+
+describe("buildRows", () => {
+  const threads = [
+    thread(1, new Date(2026, 11, 9, 12)),
+    thread(2, new Date(2026, 11, 9, 9), true),
+    thread(3, new Date(2026, 11, 8, 18)),
+    thread(4, new Date(2025, 5, 1)),
+  ];
+
+  it("lifts pinned threads into their own section in inbox-like views", () => {
+    const rows = buildRows(threads, true, now);
+    expect(rows.map((r) => (r.type === "header" ? `#${r.label}` : r.type === "thread" ? r.thread.id : "d"))).toEqual([
+      "#Pinned",
+      2,
+      "#Today",
+      1,
+      "#Yesterday",
+      3,
+      "#Earlier",
+      4,
+    ]);
+    expect(displayOrder(threads, true).map((t) => t.id)).toEqual([2, 1, 3, 4]);
+  });
+
+  it("keeps pinned threads in date order elsewhere", () => {
+    const rows = buildRows(threads, false, now);
+    expect(rows.filter((r) => r.type === "header").map((r) => (r.type === "header" ? r.label : ""))).toEqual([
+      "Today",
+      "Yesterday",
+      "Earlier",
+    ]);
+    expect(displayOrder(threads, false).map((t) => t.id)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe("draftRows", () => {
+  const draft = (id: string, updatedAt: number): Draft => ({
+    id,
+    updatedAt,
+    message: {
+      accountId: "a",
+      to: [],
+      cc: [],
+      bcc: [],
+      subject: id,
+      html: "",
+      text: "",
+      replyToMessage: null,
+      forwardOf: null,
+      includeQuote: false,
+      attachments: [],
+      draftId: null,
+    },
+  });
+
+  it("is empty without drafts and newest-first with them", () => {
+    expect(draftRows([])).toEqual([]);
+    const rows = draftRows([draft("old", 10), draft("new", 20)]);
+    expect(rows[0].type).toBe("header");
+    expect(rows.slice(1).map((r) => (r.type === "draft" ? r.draft.id : ""))).toEqual(["new", "old"]);
+  });
+});
+
+describe("removesFrom", () => {
+  const inbox = { kind: "unified", role: "inbox" } as const;
+  const archive = { kind: "unified", role: "archive" } as const;
+  const trash = { kind: "accountRole", accountId: "a", role: "trash" } as const;
+  const pins = { kind: "pins" } as const;
+  const folder = { kind: "folder", folderId: 7 } as const;
+
+  it("drops threads from views they no longer belong to", () => {
+    expect(removesFrom({ kind: "done" }, inbox)).toBe(true);
+    expect(removesFrom({ kind: "done" }, pins)).toBe(false);
+    expect(removesFrom({ kind: "trash" }, archive)).toBe(true);
+    expect(removesFrom({ kind: "trash" }, trash)).toBe(false);
+    expect(removesFrom({ kind: "moveToInbox" }, trash)).toBe(true);
+    expect(removesFrom({ kind: "moveToInbox" }, inbox)).toBe(false);
+    expect(removesFrom({ kind: "unpin" }, pins)).toBe(true);
+    expect(removesFrom({ kind: "unpin" }, inbox)).toBe(false);
+    expect(removesFrom({ kind: "move", folderId: 7 }, folder)).toBe(false);
+    expect(removesFrom({ kind: "move", folderId: 8 }, folder)).toBe(true);
+    expect(removesFrom({ kind: "markRead" }, inbox)).toBe(false);
+  });
+});
+
+describe("nextSelection", () => {
+  const list = [1, 2, 3, 4].map((id) => thread(id, now));
+
+  it("moves to the next thread below, else the one above", () => {
+    expect(nextSelection(list, new Set([2]), 2)).toBe(3);
+    expect(nextSelection(list, new Set([2, 3]), 2)).toBe(4);
+    expect(nextSelection(list, new Set([4]), 4)).toBe(3);
+    expect(nextSelection(list, new Set([1, 2, 3, 4]), 1)).toBeNull();
+  });
+
+  it("keeps the selection when it is not affected", () => {
+    expect(nextSelection(list, new Set([3]), 1)).toBe(1);
+    expect(nextSelection(list, new Set([3]), null)).toBeNull();
+  });
+});

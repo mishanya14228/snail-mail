@@ -1,0 +1,28 @@
+# Mail servers for Snail's integration tests:
+#
+#   docker compose -f docker-compose.test.yml up -d
+#   cargo test -p snail-core --test imap_integration -- --ignored
+#   docker compose -f docker-compose.test.yml down
+#
+# Dovecot accepts any user name with the password below (each test uses a fresh user), and
+# Mailpit accepts any SMTP login and shows what it received on http://127.0.0.1:31080.
+# Both listen on localhost only.
+
+services:
+  imap:
+    image: dovecot/dovecot:latest
+    environment:
+      USER_PASSWORD: snail-test
+    ports:
+      - "127.0.0.1:31143:31143"
+    volumes:
+      - ./crates/snail-core/tests/fixtures/dovecot-test.conf:/etc/dovecot/conf.d/zz-snail-test.conf:ro
+
+  smtp:
+    image: axllent/mailpit:latest
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:31025:1025"
+      - "127.0.0.1:31080:8025"

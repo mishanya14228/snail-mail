@@ -1,0 +1,30 @@
+[workspace]
+resolver = "3"
+members = ["crates/snail-core", "crates/snail-cli", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+
+[workspace.dependencies]
+snail-core = { path = "crates/snail-core" }
+
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "fs"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+jiff = { version = "1", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+url = "2"
+
+[profile.dev]
+# Keep debug builds snappy while still optimising heavy dependencies (TLS, SQLite, MIME).
+opt-level = 0
+
+[profile.dev.package."*"]
+opt-level = 2

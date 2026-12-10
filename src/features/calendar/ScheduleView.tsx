@@ -1,0 +1,138 @@
+import { useEffect, useMemo, useRef } from "react";
+import clsx from "clsx";
+import { addDays, isToday } from "date-fns";
+import { MapPin, Video } from "lucide-react";
+import { Button, Spinner } from "@/components/ui";
+import { dateKey, formatTimeShort } from "./dates";
+import type { CalEvent } from "./model";
+import { ColorDot, openFromElement, TypeIcon } from "./EventBits";
+import { useCal } from "./store";
+
+const monthWeekdayFmt = new Intl.DateTimeFormat(undefined, { month: "short", weekday: "short" });
+
+function timeText(e: CalEvent, day: Date): string {
+  if (e.allDay) return "All day";
+  const dayStart = day.getTime();
+  const dayEnd = addDays(day, 1).getTime();
+  const startsToday = e.start.getTime() >= dayStart;
+  const endsToday = e.end.getTime() <= dayEnd;
+  if (startsToday && endsToday) return `${formatTimeShort(e.start)} – ${formatTimeShort(e.end)}`;
+  if (startsToday) return `${formatTimeShort(e.start)} –`;
+  if (endsToday) return `Until ${formatTimeShort(e.end)}`;
+  return "All day";
+}
+
+/** Upcoming events grouped by day, from the anchor date forward. */
+export function ScheduleView({
+  days,
+  events,
+  dimPast,
+  loading,
+}: {
+  days: Date[];
+  events: CalEvent[];
+  dimPast: boolean;
+  loading: boolean;
+}) {
+  const scheduleDays = useCal((s) => s.scheduleDays);
+  const setScheduleDays = useCal((s) => s.setScheduleDays);
+  const sentinel = useRef<HTMLDivElement>(null);
+
+  const groups = useMemo(
+    () =>
+      days
+        .map((day) => {
+          const s = day.getTime();
+          const e = addDays(day, 1).getTime();
+          return { day, items: events.filter((ev) => ev.start.getTime() < e && ev.end.getTime() > s) };
+        })
+        .filter((g) => g.items.length > 0 || isToday(g.day)),
+    [days, events],
+  );
+
+  // Load further days when the end of the list scrolls into view.
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => {
+      // Auto-load up to a year ahead; beyond that the button stays for explicit loading.
+      if (entries.some((x) => x.isIntersecting) && !loading && scheduleDays < 365) setScheduleDays(scheduleDays + 60);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [scheduleDays, setScheduleDays, loading]);
+
+  const now = Date.now();
+
+  return (
+    <div className="h-full overflow-y-auto" data-testid="schedule-view">
+      <div className="mx-auto max-w-4xl px-4 py-2">
+        {groups.length === 0 && !loading && (
+          <div className="py-16 text-center text-[13px] text-muted">No upcoming events in visible calendars.</div>
+        )}
+        {groups.map(({ day, items }) => {
+          const today = isToday(day);
+          return (
+            <div key={dateKey(day)} className="flex border-b border-line py-2 last:border-b-0" data-testid={`schedule-day-${dateKey(day)}`}>
+              <div className="flex w-[120px] shrink-0 items-start gap-2 pt-1">
+                <span
+                  className={clsx(
+                    "flex size-[30px] items-center justify-center rounded-full text-[20px] leading-none",
+                    today ? "bg-accent text-accent-fg" : "text-fg",
+                  )}
+                >
+                  {day.getDate()}
+                </span>
+                <span className={clsx("pt-[7px] text-[11px] font-medium uppercase", today ? "text-accent" : "text-muted")}>
+                  {monthWeekdayFmt.format(day)}
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                {items.length === 0 && <div className="py-2 text-[13px] text-muted">Nothing planned for today</div>}
+                {items.map((e) => {
+                  const past = dimPast && e.end.getTime() <= now;
+                  return (
+                    <button
+                      key={e.key}
+                      type="button"
+                      data-event-key={e.key}
+                      onClick={(ev) => openFromElement(e, ev.currentTarget)}
+                      className={clsx(
+                        "flex w-full items-center gap-4 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-hover",
+                        past && "opacity-55",
+                      )}
+                    >
+                      <span className="w-[150px] shrink-0 text-muted">{timeText(e, day)}</span>
+                      <ColorDot color={e.color} hollow={e.pending || e.declined} className="size-3" />
+                      <span className={clsx("flex min-w-0 flex-1 items-center gap-1.5", e.declined && "line-through text-muted")}>
+                        <TypeIcon e={e} className="size-3.5 text-muted" />
+                        <span className="truncate font-medium">{e.ev.title || "(No title)"}</span>
+                        {e.ev.location && (
+                          <span className="flex min-w-0 items-center gap-1 truncate text-muted">
+                            <MapPin className="size-3 shrink-0" />
+                            <span className="truncate">{e.ev.location}</span>
+                          </span>
+                        )}
+                        {e.ev.conferenceUrl && <Video className="size-3.5 shrink-0 text-muted" aria-label="Video call" />}
+                      </span>
+                      {e.cal && <span className="hidden max-w-[160px] shrink-0 truncate text-[12px] text-faint lg:inline">{e.cal.name}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        <div ref={sentinel} className="flex justify-center py-4">
+          {loading ? (
+            <Spinner className="size-4 text-muted" />
+          ) : (
+            <Button size="sm" variant="ghost" onClick={() => setScheduleDays(scheduleDays + 60)}>
+              Load more
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

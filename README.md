@@ -1,0 +1,67 @@
+# Snail
+
+A macOS mail and calendar app: a Spark-style mail client and a Google-Calendar-style calendar
+over several accounts (Google Workspace / Gmail and any IMAP/SMTP server), with a Rust core and
+a Tauri + React interface.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `crates/snail-core` | Everything that isn't UI: SQLite store, IMAP/SMTP, Google OAuth and Calendar sync, the background scheduler, reminders |
+| `crates/snail-cli` | `snail-cli`, the core without the UI, for trying it against real accounts |
+| `src-tauri` | The desktop shell: window, tray, notifications, Dock badge, IPC commands |
+| `src` | The React interface; `src/lib/mock` answers every command in a plain browser |
+| `docs/google-oauth-setup.md` | How to create the Google OAuth client Snail signs in with |
+
+## Running
+
+```sh
+npm install
+npm run tauri dev          # the app, with a separate dev data folder and file-based secrets
+npm run dev                # the interface alone in a browser, on mock data
+```
+
+Development builds keep their data in `~/Library/Application Support/dev.snail.mail/dev` and
+account secrets in a private file there; release builds use the parent folder and the macOS
+Keychain. `SNAIL_DATA_DIR` and `SNAIL_SECRET_STORE=file|keychain` override both, and
+`SNAIL_LOG=debug` turns up logging.
+
+A release bundle: `npm run tauri build` (or `npm run tauri build -- --debug` for a quicker one).
+
+## Adding accounts
+
+- **Google:** create your OAuth client first ([docs/google-oauth-setup.md](docs/google-oauth-setup.md)),
+  then Settings → Accounts → Add account → Google.
+- **IMAP/SMTP:** Settings → Accounts → Add account → IMAP. Server settings are looked up from the
+  address's domain in Mozilla's public ISP database (only the domain is sent), and can be edited.
+
+## The CLI
+
+`snail-cli` uses the dev app's data folder by default, so accounts are shared with
+`npm run tauri dev` (don't run both at once).
+
+```sh
+cargo run -p snail-cli -- google-client <id>.apps.googleusercontent.com --secret-stdin  # paste the secret, then Ctrl-D
+cargo run -p snail-cli -- auth google            # or: auth imap you@example.com
+cargo run -p snail-cli -- accounts
+cargo run -p snail-cli -- mail sync
+cargo run -p snail-cli -- mail list --mailbox inbox
+cargo run -p snail-cli -- mail act done 42
+cargo run -p snail-cli -- cal sync && cargo run -p snail-cli -- cal list --days 7
+cargo run -p snail-cli -- run                    # background sync, IDLE and reminders until Ctrl-C
+```
+
+## Tests
+
+```sh
+cargo test --workspace     # Rust unit tests, including the Google Calendar API against wiremock
+npm test                   # interface logic (vitest)
+npm run e2e -- --project=chromium   # interface smoke tests (Playwright, mock backend);
+                                    # the webkit project needs a recent macOS
+
+# IMAP/SMTP end to end against Dovecot and Mailpit in Docker:
+docker compose -f docker-compose.test.yml up -d
+cargo test -p snail-core --test imap_integration -- --ignored
+docker compose -f docker-compose.test.yml down
+```

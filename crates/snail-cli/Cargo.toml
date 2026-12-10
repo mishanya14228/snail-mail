@@ -1,0 +1,14 @@
+[package]
+name = "snail-cli"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap = { version = "4.6.10", features = ["derive", "env"] }
+jiff.workspace = true
+rpassword = "7.5.5"
+serde_json.workspace = true
+snail-core.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+tracing-subscriber.workspace = true
