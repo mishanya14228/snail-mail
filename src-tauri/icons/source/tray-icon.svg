@@ -1,6 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" width="64" height="64" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Snail menu bar glyph, used as a macOS template image: black on transparent. -->
-  <path d="M9 2.5 L15.5 6 L9 9.5 L2.5 6 Z" fill="#000000"/>
-  <path d="M2.5 9.5 L9 13 L15.5 9.5"/>
-  <path d="M2.5 13 L9 16.5 L15.5 13"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="64" height="64" fill="none" stroke="#000000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Snail menu bar glyph, used as a macOS template image: black on transparent.
+       macOS draws it 22 pt tall (the full menu bar), so the drawing keeps to about 14.5 pt in the middle, like system icons. -->
+  <g transform="translate(11 11) scale(1.03) translate(-9 -9.5)">
+    <path d="M9 2.5 L15.5 6 L9 9.5 L2.5 6 Z" fill="#000000"/>
+    <path d="M2.5 9.5 L9 13 L15.5 9.5"/>
+    <path d="M2.5 13 L9 16.5 L15.5 13"/>
+  </g>
 </svg>
