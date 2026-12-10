@@ -97,6 +97,7 @@ fn setup(app: &mut tauri::App) -> anyhow::Result<()> {
     window::create_main(&handle)?;
     tray::create(&handle)?;
     macos::keep_awake_for_sync();
+    macos::present_notifications_while_active();
 
     // Start background sync once the window exists.
     tauri::async_runtime::spawn(async move {
