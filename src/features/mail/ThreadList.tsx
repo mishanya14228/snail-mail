@@ -185,6 +185,25 @@ function PinnedShelf({
   useEffect(measure, [measure, threads.length]);
   const step = (dir: number) => scroller.current?.scrollBy({ left: dir * SHELF_STEP, behavior: "smooth" });
 
+  // A mouse wheel scrolls the shelf sideways. React's onWheel is passive and cannot stop the
+  // page from scrolling, so this listens directly. At either end the wheel goes on to the page.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; // trackpad swipes are already sideways
+      const unit =
+        e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? el.clientWidth : 1;
+      const max = el.scrollWidth - el.clientWidth;
+      const next = Math.min(max, Math.max(0, el.scrollLeft + e.deltaY * unit));
+      if (Math.abs(next - el.scrollLeft) < 1) return;
+      e.preventDefault();
+      el.scrollLeft = next;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
   // Keep the open pin in view, e.g. while moving with J/K.
   useEffect(() => {
     scroller.current
@@ -224,7 +243,7 @@ function PinnedShelf({
       <div
         ref={scroller}
         onScroll={measure}
-        className="flex snap-x snap-mandatory scroll-px-3 gap-2 overflow-x-auto px-3 pb-0.5 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex snap-x snap-proximity scroll-px-3 gap-2 overflow-x-auto px-3 pb-0.5 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {threads.map((t) => {
           const account = accounts.get(t.accountId);
