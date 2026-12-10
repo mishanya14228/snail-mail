@@ -52,6 +52,21 @@ test("pinning moves a conversation onto the pinned shelf", async ({ page }) => {
   await expect(row(page, "Calendar sync drops events")).toBeVisible();
 });
 
+test("a mouse wheel over the pinned shelf scrolls it sideways", async ({ page }) => {
+  for (const subject of ["Calendar sync drops events", "Dinner Saturday", "Weekly Byte"]) {
+    await row(page, subject).first().click();
+    await page.keyboard.press("d");
+  }
+  const strip = page.getByTestId("pinned-card").first().locator("..");
+  const scrollLeft = () => strip.evaluate((el) => el.scrollLeft);
+  await strip.hover();
+  // The open pin was scrolled into view; wheeling up brings the shelf back to its start.
+  await page.mouse.wheel(0, -1000);
+  await expect.poll(scrollLeft).toBe(0);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(scrollLeft).toBeGreaterThan(100);
+});
+
 test("the open conversation unfolds with actions, and the list filters", async ({ page }) => {
   const open = row(page, "Design review: new event editor");
   await open.click();
