@@ -29,6 +29,11 @@ Keychain. `SNAIL_DATA_DIR` and `SNAIL_SECRET_STORE=file|keychain` override both,
 
 A release bundle: `npm run tauri build` (or `npm run tauri build -- --debug` for a quicker one).
 
+`npm run install-app` builds the release app, signs it with the local self-signed
+"Snail Local Signing" certificate when the login keychain has it, installs it into
+`/Applications` and restarts it. A stable signature keeps the Keychain trusting Snail across
+updates; with an ad-hoc signature every rebuild counts as a new app and asks again.
+
 ## Adding accounts
 
 - **Google:** create your OAuth client first ([docs/google-oauth-setup.md](docs/google-oauth-setup.md)),
