@@ -4,6 +4,14 @@ A macOS mail and calendar app: a Spark-style mail client and a Google-Calendar-s
 over several accounts (Google Workspace / Gmail and any IMAP/SMTP server), with a Rust core and
 a Tauri + React interface.
 
+![Mail: pinned shelf, unified inbox and an open conversation](docs/screenshots/mail.png)
+
+| Calendar | Dark mode |
+|---|---|
+| ![Calendar week view with several Google calendars](docs/screenshots/calendar.png) | ![Mail in dark mode with a conversation unfolded in the list](docs/screenshots/mail-dark.png) |
+
+Screenshots show the built-in mock data (`npm run dev`), not real accounts.
+
 ## Layout
 
 | Path | What |
