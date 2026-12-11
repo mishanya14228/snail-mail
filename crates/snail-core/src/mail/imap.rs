@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use async_imap::Session;
 
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, is_temporary_refusal};
 use crate::models::ServerSettings;
 use crate::net::{MailStream, connect_imap};
 
@@ -59,6 +59,11 @@ pub struct Connection {
     pub selected: Option<String>,
 }
 
+/// A sign-in the server refused for now; the scheduler retries it with backoff.
+fn unavailable(server: &ServerSettings, message: String) -> Error {
+    Error::Connect { host: server.host.clone(), message: format!("the server could not sign in for now: {message}") }
+}
+
 impl Connection {
     pub async fn open(server: &ServerSettings, auth: &Auth) -> Result<Self> {
         let (stream, greeting_consumed) = connect_imap(&server.host, server.port, server.security).await?;
@@ -74,6 +79,7 @@ impl Connection {
         let mut session = match auth {
             Auth::Password { username, password } => {
                 client.login(username, password).await.map_err(|(e, _)| match Error::from(e) {
+                    Error::Imap(m) if is_temporary_refusal(&m) => unavailable(server, m),
                     Error::Imap(m) | Error::AuthFailed(m) => Error::AuthFailed(m),
                     other => other,
                 })?
@@ -84,6 +90,7 @@ impl Connection {
                     .authenticate("XOAUTH2", XOAuth2 { payload: Some(payload) })
                     .await
                     .map_err(|(e, _)| match Error::from(e) {
+                        Error::Imap(m) if is_temporary_refusal(&m) => unavailable(server, m),
                         Error::Imap(m) | Error::AuthFailed(m) => Error::AuthRequired(m),
                         other => other,
                     })?

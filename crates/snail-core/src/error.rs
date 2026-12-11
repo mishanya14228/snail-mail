@@ -87,6 +87,8 @@ impl From<async_imap::error::Error> for Error {
         use async_imap::error::Error as E;
         match e {
             E::Io(io) => Error::Io(io),
+            // A temporary refusal is worth retrying, even when it mentions authentication.
+            E::No(msg) if is_temporary_refusal(&msg) => Error::Imap(msg),
             E::No(msg) if looks_like_auth_failure(&msg) => Error::AuthFailed(msg),
             E::No(msg) | E::Bad(msg) => Error::ImapNo(msg),
             other => Error::Imap(other.to_string()),
@@ -110,6 +112,16 @@ impl From<tokio::task::JoinError> for Error {
     }
 }
 
+/// RFC 5530 response codes for refusals that say nothing about the credentials themselves,
+/// such as Dovecot's `[UNAVAILABLE] Temporary authentication failure` while its password
+/// backend is unreachable.
+pub fn is_temporary_refusal(msg: &str) -> bool {
+    let m = msg.to_ascii_uppercase();
+    ["[UNAVAILABLE]", "[SERVERBUG]", "[INUSE]", "[LIMIT]"].iter().any(|code| m.contains(code))
+        || m.contains("TEMPORARY AUTHENTICATION FAILURE")
+        || m.contains("TRY AGAIN LATER")
+}
+
 fn looks_like_auth_failure(msg: &str) -> bool {
     let m = msg.to_ascii_lowercase();
     m.contains("authenticat") || m.contains("invalid credentials") || m.contains("login")
@@ -122,5 +134,19 @@ impl Serialize for Error {
         st.serialize_field("kind", self.kind())?;
         st.serialize_field("message", &self.to_string())?;
         st.end()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn temporary_login_refusals_are_retried_not_treated_as_a_bad_password() {
+        let no = |m: &str| Error::from(async_imap::error::Error::No(m.into()));
+        let temp = no("[UNAVAILABLE] Temporary authentication failure. [f14d54a5eb5f:2026-12-11 06:42:29]");
+        assert!(matches!(temp, Error::Imap(_)) && temp.is_transient(), "{temp:?}");
+        assert!(matches!(no("[AUTHENTICATIONFAILED] Authentication failed."), Error::AuthFailed(_)));
+        assert!(matches!(no("[SERVERBUG] Internal error occurred"), Error::Imap(_)));
     }
 }
