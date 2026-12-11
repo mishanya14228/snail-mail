@@ -10,7 +10,8 @@ import { useEffect, useRef, useState } from "react";
  *   remote loads unless the user allowed images for this message.
  * - Link clicks navigate the frame; the Rust navigation guard cancels them and opens the
  *   link in the system browser instead (WebKit does not deliver click events from a
- *   script-less sandboxed frame to the parent page).
+ *   script-less sandboxed frame to the parent page). The app CSP's `frame-src` must list
+ *   https:, http: and mailto:, or WebKit drops the navigation before the guard sees it.
  */
 export function MessageFrame({ html, title = "Message" }: { html: string; title?: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
