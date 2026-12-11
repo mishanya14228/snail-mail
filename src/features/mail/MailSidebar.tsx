@@ -107,7 +107,7 @@ function AccountGroup({
 }) {
   const mailbox = useUi((s) => s.mailbox);
   const setMailbox = useUi((s) => s.setMailbox);
-  const [open, setOpen] = useState(true);
+  const open = useMail((s) => s.openAccounts.includes(account.id));
   const [reauthBusy, setReauthBusy] = useState(false);
   const roleFolders = ROLE_ORDER.map((r) => folders.find((f) => f.role === r)).filter((f): f is Folder => !!f);
   const others = userFolders(folders);
@@ -136,7 +136,8 @@ function AccountGroup({
   return (
     <div className="mt-1">
       <button
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => useMail.getState().toggleAccount(account.id)}
+        aria-expanded={open}
         className="flex h-[28px] w-full items-center gap-1.5 rounded-md px-1.5 text-left text-[12px] font-medium text-muted hover:bg-hover"
         title={account.email}
       >

@@ -164,3 +164,18 @@ test("search scope narrows results to the sender, or the sender and subject", as
   await expect(row(page, "Jonas shared")).toBeVisible();
   await expect(row(page, "Billing migration: cutover checklist")).toBeVisible();
 });
+
+test("account groups in the sidebar start collapsed and remember being opened", async ({ page }) => {
+  const group = page.getByRole("button", { name: "alex@northwind.dev" });
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Receipts" })).toHaveCount(0);
+
+  await group.click();
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: "Receipts" })).toBeVisible();
+
+  // The choice outlives the sidebar being rebuilt, here by a reload.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "alex@northwind.dev" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: "alex.morgan@fastmail.example" })).toHaveAttribute("aria-expanded", "false");
+});
