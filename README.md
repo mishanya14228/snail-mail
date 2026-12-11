@@ -15,6 +15,36 @@ process uses about 75 MB of memory (Activity Monitor's Memory column).
 
 Screenshots show the built-in mock data (`npm run dev`), not real accounts.
 
+## Install
+
+There is no download yet: Snail is built on the Mac it runs on.
+
+You need macOS 13 or newer, the Xcode Command Line Tools (`xcode-select --install`), Rust 1.98
+or newer ([rustup](https://rustup.rs)) and Node.js 20.19+ or 22.12+.
+
+```sh
+git clone git@github.com:mishanya14228/snail-mail.git
+cd snail-mail
+npm install
+npm run install-app
+```
+
+`npm run install-app` builds the release app, copies it to `/Applications/Snail.app` and starts
+it. The first build takes a few minutes. To update later, run `git pull && npm run install-app`:
+accounts, settings and downloaded mail live in `~/Library/Application Support/dev.snail.mail`
+and stay as they are.
+
+Then add your accounts (see [Adding accounts](#adding-accounts)). Google accounts need your own
+OAuth client first; [docs/google-oauth-setup.md](docs/google-oauth-setup.md) walks through it.
+
+**Optional: no Keychain prompts after updates.** Without a signing certificate each build gets
+an ad-hoc signature, macOS treats it as a new app, and the Keychain asks "Always Allow" again for
+every account. To avoid that, create a certificate once: open Keychain Access, choose
+Keychain Access → Certificate Assistant → Create a Certificate…, enter the name
+`Snail Local Signing`, Identity Type "Self Signed Root", Certificate Type "Code Signing", and
+click Create. `npm run install-app` signs with it from then on. The certificate stays on your
+Mac and is not trusted for anything else.
+
 ## Layout
 
 | Path | What |
@@ -40,10 +70,7 @@ Keychain. `SNAIL_DATA_DIR` and `SNAIL_SECRET_STORE=file|keychain` override both,
 
 A release bundle: `npm run tauri build` (or `npm run tauri build -- --debug` for a quicker one).
 
-`npm run install-app` builds the release app, signs it with the local self-signed
-"Snail Local Signing" certificate when the login keychain has it, installs it into
-`/Applications` and restarts it. A stable signature keeps the Keychain trusting Snail across
-updates; with an ad-hoc signature every rebuild counts as a new app and asks again.
+`npm run install-app` builds, signs and installs it; see [Install](#install).
 
 ## Adding accounts
 
