@@ -20,7 +20,7 @@
         "font-src": "'self' data:",
         "media-src": "'self' data: blob:",
         "connect-src": "'self' ipc: http://ipc.localhost",
-        "frame-src": "'self' about: data:",
+        "frame-src": "'self' about: data: https: http: mailto:",
         "object-src": "'none'",
         "base-uri": "'none'",
         "form-action": "'none'"
@@ -33,7 +33,7 @@
         "font-src": "'self' data:",
         "media-src": "'self' data: blob:",
         "connect-src": "'self' ipc: http://ipc.localhost ws://localhost:1420 http://localhost:1420",
-        "frame-src": "'self' about: data:",
+        "frame-src": "'self' about: data: https: http: mailto:",
         "object-src": "'none'",
         "base-uri": "'none'",
         "form-action": "'none'"
