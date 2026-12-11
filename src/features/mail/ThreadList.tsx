@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
@@ -27,6 +27,7 @@ import { useMailActions } from "./actions";
 import { openDraft, openReply } from "./compose";
 import { formatListDate } from "./format";
 import {
+  baseMailbox,
   flattenThreads,
   isInboxLike,
   latestCachedMessage,
@@ -37,6 +38,7 @@ import {
   useFolders,
   useThreads,
 } from "./queries";
+import { clearSenderFilter } from "./navigation";
 import { buildRows, draftRows, NO_FILTER, splitThreads } from "./sections";
 import { useMail } from "./store";
 import {
@@ -317,13 +319,42 @@ function SearchField() {
     const { beforeSearch, setBeforeSearch } = useMail.getState();
     setValue("");
     if (mailbox.kind === "search") setMailbox(beforeSearch ?? { kind: "unified", role: "inbox" });
+    else if (mailbox.kind === "sender") clearSenderFilter();
     setBeforeSearch(null);
     ref.current?.blur();
   };
 
+  const sender = mailbox.kind === "sender" ? mailbox : null;
+  // The typed text starts after the sender chip.
+  const chipRef = useRef<HTMLSpanElement>(null);
+  const [indent, setIndent] = useState<number | null>(null);
+  const chipLabel = sender ? sender.name || sender.email : null;
+  useLayoutEffect(() => {
+    setIndent(chipLabel && chipRef.current ? 28 + chipRef.current.offsetWidth + 6 : null);
+  }, [chipLabel]);
+
   return (
     <div className="relative">
       <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint" />
+      {sender && (
+        <span
+          ref={chipRef}
+          data-testid="sender-filter"
+          title={sender.email}
+          className="absolute left-7 top-1/2 flex h-6 max-w-[220px] -translate-y-1/2 items-center gap-1 rounded-md bg-selected pl-2 pr-0.5 text-[12px] font-semibold text-accent"
+        >
+          <span className="shrink-0 font-medium opacity-80">From</span>
+          <span className="truncate">{sender.name || sender.email}</span>
+          <button
+            type="button"
+            aria-label="Clear sender filter"
+            onClick={clearSenderFilter}
+            className="flex size-5 shrink-0 items-center justify-center rounded hover:bg-selected-strong"
+          >
+            <X className="size-3" />
+          </button>
+        </span>
+      )}
       <input
         ref={ref}
         value={value}
@@ -337,10 +368,13 @@ function SearchField() {
           } else if (e.key === "Escape") {
             e.preventDefault();
             restore();
+          } else if (e.key === "Backspace" && !value && sender) {
+            clearSenderFilter();
           }
         }}
-        placeholder="Search mail"
+        placeholder={sender ? "" : "Search mail"}
         aria-label="Search mail"
+        style={indent !== null ? { paddingLeft: indent } : undefined}
         className="h-8 w-full rounded-md border border-transparent bg-hover pl-8 pr-7 text-[13px] text-fg placeholder:text-faint focus:border-accent focus:bg-elevated focus:outline-none focus:ring-2 focus:ring-accent/20"
       />
       {value && (
@@ -431,6 +465,28 @@ function SearchScopeBar({ mailbox }: { mailbox: SearchMailbox }) {
 }
 
 type SearchMailbox = Extract<Mailbox, { kind: "search" }>;
+type SenderMailbox = Extract<Mailbox, { kind: "sender" }>;
+
+function SenderStatus({ mailbox, count, more }: { mailbox: SenderMailbox; count: number; more: boolean }) {
+  return (
+    <div
+      className="flex items-center justify-between gap-2 px-4 pb-2 text-[12px] text-muted"
+      data-testid="sender-status"
+    >
+      <span className="truncate">
+        {more ? `${count}+` : count} {count === 1 && !more ? "conversation" : "conversations"} from{" "}
+        <span className="selectable font-medium text-fg">{mailbox.email}</span>
+      </span>
+      <button
+        type="button"
+        onClick={clearSenderFilter}
+        className="shrink-0 rounded px-1.5 py-0.5 font-medium text-accent hover:bg-accent-soft"
+      >
+        Show all
+      </button>
+    </div>
+  );
+}
 
 function SearchStatus({ mailbox, count }: { mailbox: SearchMailbox; count: number }) {
   const qc = useQueryClient();
@@ -480,6 +536,7 @@ export function ThreadList() {
   const qc = useQueryClient();
 
   const threads = useMemo(() => flattenThreads(query.data?.pages), [query.data]);
+  const base = baseMailbox(mailbox);
   const lift = isInboxLike(mailbox);
   const { data: drafts } = useDrafts();
   // The Drafts mailbox also lists local drafts that are still being written.
@@ -501,14 +558,13 @@ export function ThreadList() {
   const rows = useMemo(() => [...draftRows(localDrafts), ...buildRows(rest)], [localDrafts, rest]);
   const ordered = useMemo(() => [...pinned, ...rest], [pinned, rest]);
   // Account rings and chips only where conversations from several accounts mix.
-  const multiAccount =
-    accounts.size > 1 && (mailbox.kind === "unified" || mailbox.kind === "pins" || mailbox.kind === "search");
+  const multiAccount = accounts.size > 1 && (base.kind === "unified" || base.kind === "pins" || base.kind === "search");
   const accountList = useMemo(() => [...accounts.values()].sort((a, b) => a.position - b.position), [accounts]);
   // The open conversation unfolds in place, unless several are checked.
   const expandedId = checked.length === 0 ? selectedId : null;
 
-  // A filter belongs to the mailbox it was set in.
-  const mailboxKey = JSON.stringify(mailbox);
+  // A filter belongs to the mailbox it was set in; narrowing to a sender keeps it.
+  const mailboxKey = JSON.stringify(base);
   useEffect(() => {
     useMail.getState().setListFilter(NO_FILTER);
   }, [mailboxKey]);
@@ -555,7 +611,8 @@ export function ThreadList() {
       return;
     }
     const key = JSON.stringify(mailbox);
-    if (mailbox.kind === "search" || olderAsked.current.has(key) || rows.length === 0) return;
+    if (mailbox.kind === "search" || mailbox.kind === "sender" || olderAsked.current.has(key) || rows.length === 0)
+      return;
     olderAsked.current.add(key);
     api.mail
       .loadOlder(mailbox)
@@ -606,10 +663,10 @@ export function ThreadList() {
 
   const title = mailboxTitle(mailbox, folders);
   const accountLabel =
-    mailbox.kind === "accountRole"
-      ? accounts.get(mailbox.accountId)?.email
-      : mailbox.kind === "folder"
-        ? accounts.get(folders?.find((f) => f.id === mailbox.folderId)?.accountId ?? "")?.email
+    base.kind === "accountRole"
+      ? accounts.get(base.accountId)?.email
+      : base.kind === "folder"
+        ? accounts.get(folders?.find((f) => f.id === base.folderId)?.accountId ?? "")?.email
         : undefined;
 
   return (
@@ -654,7 +711,12 @@ export function ThreadList() {
           {!query.isLoading && <SearchStatus mailbox={mailbox} count={threads.length} />}
         </>
       ) : (
-        <ListFilterBar accounts={multiAccount ? accountList : []} />
+        <>
+          <ListFilterBar accounts={multiAccount ? accountList : []} />
+          {mailbox.kind === "sender" && !query.isLoading && (
+            <SenderStatus mailbox={mailbox} count={rest.length} more={!!query.hasNextPage} />
+          )}
+        </>
       )}
       {pinned.length > 0 && (
         <PinnedShelf
@@ -767,6 +829,8 @@ function MailboxEmpty({ mailbox }: { mailbox: Mailbox }) {
   }
   if (mailbox.kind === "search")
     return <EmptyState title="No results">Try other words, or search on the server.</EmptyState>;
+  if (mailbox.kind === "sender")
+    return <EmptyState title="Nothing from this sender">No conversations from {mailbox.email} here.</EmptyState>;
   if (mailbox.kind === "pins")
     return <EmptyState title="No pins">Press D on a conversation to pin it here.</EmptyState>;
   return <EmptyState title="Nothing here">No conversations in this mailbox.</EmptyState>;

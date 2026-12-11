@@ -2,6 +2,8 @@ import { useState } from "react";
 import clsx from "clsx";
 import {
   CalendarDays,
+  ChevronDown,
+  Copy,
   Download,
   File,
   FileArchive,
@@ -9,6 +11,7 @@ import {
   FileText,
   Forward,
   ImageOff,
+  ListFilter,
   Reply,
   ReplyAll,
 } from "lucide-react";
@@ -20,6 +23,7 @@ import { MessageFrame } from "@/components/MessageFrame";
 import { firstName, sameEmail, shortName } from "./address";
 import { openReply } from "./compose";
 import { formatListDate, formatMessageDate, formatSize } from "./format";
+import { filterBySender } from "./navigation";
 import { useMessageBody } from "./queries";
 import { useMail } from "./store";
 
@@ -30,6 +34,89 @@ function recipientLine(m: MessageView, own: string | undefined): string {
   if (m.cc.length) parts.push(`cc ${m.cc.map(name).join(", ")}`);
   if (m.bcc.length) parts.push(`bcc ${m.bcc.map(name).join(", ")}`);
   return parts.join(" · ");
+}
+
+function copyAddress(email: string) {
+  navigator.clipboard
+    .writeText(email)
+    .then(() => useMail.getState().pushToast({ message: `Copied ${email}` }))
+    .catch((e) => useMail.getState().pushToast({ message: errorMessage(e), tone: "error" }));
+}
+
+type DetailRow =
+  | { label: string; address: Address; sender?: boolean }
+  | { label: string; text: string };
+
+/** Every address of a message, one per line, plus its date and the account it came to. */
+function RecipientDetails({ message, account }: { message: MessageView; account: Account | undefined }) {
+  const rows: DetailRow[] = [];
+  const add = (label: string, list: Address[]) =>
+    list.forEach((address, i) => rows.push({ label: i === 0 ? label : "", address }));
+  if (message.from) rows.push({ label: "From", address: message.from, sender: true });
+  add("Reply-to", message.replyTo.filter((a) => !message.from || !sameEmail(a.email, message.from.email)));
+  if (message.to.length) add("To", message.to);
+  else rows.push({ label: "To", text: "Undisclosed recipients" });
+  add("Cc", message.cc);
+  add("Bcc", message.bcc);
+  const date = new Date(message.date * 1000).toLocaleString("en-US", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  rows.push({ label: "Date", text: date });
+  if (account) rows.push({ label: "Account", text: account.email });
+
+  return (
+    <div
+      data-testid="recipient-details"
+      className="mx-5 mb-3 ml-[68px] grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg border border-line bg-sunken px-3 py-2 text-[12.5px]"
+    >
+      {rows.map((r, i) => (
+        <div key={i} className="contents">
+          <span className="min-w-12 py-1 text-right text-faint">{r.label}</span>
+          {"address" in r ? (
+            <>
+              <span className="flex min-w-0 items-baseline gap-1.5 py-1">
+                {r.address.name && <span className="truncate font-medium">{r.address.name}</span>}
+                <span className={clsx("selectable truncate", r.address.name ? "text-muted" : "font-medium")}>
+                  {r.address.email}
+                </span>
+                {account && sameEmail(r.address.email, account.email) && (
+                  <span className="shrink-0 rounded bg-success/15 px-1.5 text-[10.5px] font-semibold text-success">you</span>
+                )}
+              </span>
+              <span className="flex items-center gap-0.5">
+                {r.sender && (
+                  <button
+                    type="button"
+                    onClick={() => filterBySender(r.address)}
+                    className="h-6 rounded px-1.5 text-[11.5px] font-medium text-accent hover:bg-accent-soft"
+                  >
+                    All mail from sender
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => copyAddress(r.address.email)}
+                  aria-label={`Copy ${r.address.email}`}
+                  title="Copy address"
+                  className="flex size-6 items-center justify-center rounded text-muted hover:bg-hover hover:text-fg"
+                >
+                  <Copy className="size-3" />
+                </button>
+              </span>
+            </>
+          ) : (
+            <span className="col-span-2 py-1 text-fg">{r.text}</span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function attachmentIcon(a: AttachmentInfo) {
@@ -162,6 +249,8 @@ export function ExpandedMessage({
   collapsible: boolean;
   onCollapse: () => void;
 }) {
+  const [details, setDetails] = useState(false);
+  const from = message.from;
   return (
     <article className="rounded-xl border border-line bg-elevated shadow-[0_1px_2px_rgba(0,0,0,0.03)]" data-testid="message">
       <header
@@ -170,12 +259,44 @@ export function ExpandedMessage({
       >
         <Avatar name={message.from?.name} email={message.from?.email ?? "?"} size={36} />
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-baseline gap-1.5">
-            <span className="truncate text-[13.5px] font-semibold">{shortName(message.from)}</span>
-            {message.from?.name && <span className="selectable truncate text-[12px] text-faint">{message.from.email}</span>}
+          <div className="flex min-w-0 items-center gap-1.5">
+            {from ? (
+              <button
+                type="button"
+                data-testid="sender-name"
+                title={`Show all mail from ${shortName(from)}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  filterBySender(from);
+                }}
+                className="peer/sender min-w-0 truncate rounded text-left text-[13.5px] font-semibold underline-offset-2 hover:underline"
+              >
+                {shortName(from)}
+              </button>
+            ) : (
+              <span className="truncate text-[13.5px] font-semibold">{shortName(from)}</span>
+            )}
+            {from?.name && <span className="selectable min-w-0 truncate text-[12px] text-faint">{from.email}</span>}
+            <span className="hidden shrink-0 items-center gap-1 rounded bg-accent-soft px-1.5 text-[10.5px] font-medium leading-4 text-accent peer-hover/sender:inline-flex">
+              <ListFilter className="size-2.5" />
+              Show all mail
+            </span>
             {message.draft && <span className="rounded bg-warning/15 px-1 text-[10.5px] font-semibold text-warning">Draft</span>}
           </div>
-          <div className="truncate text-[12px] text-muted">{recipientLine(message, account?.email)}</div>
+          <button
+            type="button"
+            data-testid="recipients-toggle"
+            aria-expanded={details}
+            title={details ? "Hide details" : "Show all recipients"}
+            onClick={(e) => {
+              e.stopPropagation();
+              setDetails((v) => !v);
+            }}
+            className="-mx-1 flex max-w-full items-center gap-0.5 rounded px-1 text-[12px] text-muted hover:bg-hover hover:text-fg"
+          >
+            <span className="truncate">{recipientLine(message, account?.email)}</span>
+            <ChevronDown className={clsx("size-3 shrink-0 transition-transform", details && "rotate-180")} />
+          </button>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <div className="hidden items-center group-hover:flex" onClick={(e) => e.stopPropagation()}>
@@ -192,6 +313,7 @@ export function ExpandedMessage({
           <span className="text-[11.5px] text-faint">{formatMessageDate(message.date)}</span>
         </div>
       </header>
+      {details && <RecipientDetails message={message} account={account} />}
       <Body message={message} />
     </article>
   );

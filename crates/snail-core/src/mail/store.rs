@@ -680,4 +680,39 @@ mod tests {
         })
         .unwrap();
     }
+
+    #[test]
+    fn sender_filter_narrows_a_mailbox_to_one_address() {
+        use crate::mail::query::list_threads;
+        use crate::models::{FolderRole, Mailbox, SearchScope};
+        let (db, _dir) = Db::open_temp();
+        db.write_blocking(Priority::High, |c| {
+            let (inbox, _) = setup(c);
+            let mail = [
+                "Message-ID: <1@x>\r\nSubject: New books\r\nFrom: Shop <Sales@Shop.example>\r\nTo: me@x\r\nDate: Mon, 07 Dec 2026 10:00:00 +0000\r\n\r\n",
+                "Message-ID: <2@x>\r\nSubject: Order shipped\r\nFrom: sales@shop.example\r\nTo: me@x\r\nDate: Mon, 07 Dec 2026 11:00:00 +0000\r\n\r\n",
+                "Message-ID: <3@x>\r\nSubject: Sales meeting\r\nFrom: Boris <boris@x>\r\nTo: sales@shop.example\r\nDate: Mon, 07 Dec 2026 12:00:00 +0000\r\n\r\n",
+            ];
+            let fetched: Vec<Fetched> = mail.iter().enumerate().map(|(i, h)| fetched(i as u32 + 1, h, &[], None)).collect();
+            let applied = apply_fetched(c, "a", inbox, false, &fetched, &Overlay::default())?;
+            refresh_threads(c, applied.threads)?;
+
+            let subjects = |within: Mailbox, email: &str| -> Vec<String> {
+                let mailbox = Mailbox::Sender { email: email.into(), name: None, within: Box::new(within) };
+                let mut s: Vec<String> =
+                    list_threads(c, &mailbox, 0, 50).unwrap().threads.into_iter().map(|t| t.subject).collect();
+                s.sort();
+                s
+            };
+            let inbox = Mailbox::Unified { role: FolderRole::Inbox };
+            // The address matches whatever its case; being a recipient does not count.
+            assert_eq!(subjects(inbox.clone(), " SALES@shop.example "), ["New books", "Order shipped"]);
+            assert!(subjects(Mailbox::Unified { role: FolderRole::Sent }, "sales@shop.example").is_empty());
+            let search = Mailbox::Search { query: "books".into(), account_id: None, scope: SearchScope::All };
+            assert_eq!(subjects(search, "sales@shop.example"), ["New books"]);
+            assert_eq!(Mailbox::Sender { email: "x".into(), name: None, within: Box::new(inbox.clone()) }.base(), &inbox);
+            Ok(())
+        })
+        .unwrap();
+    }
 }

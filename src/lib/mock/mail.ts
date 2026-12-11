@@ -584,6 +584,10 @@ function threadMatches(threadId: number, mailbox: Mailbox): boolean {
         return words.every((w) => hay.includes(w));
       });
     }
+    case "sender": {
+      const email = mailbox.email.trim().toLowerCase();
+      return threadMatches(threadId, mailbox.within) && ms.some((m) => m.from.email.toLowerCase() === email);
+    }
   }
 }
 
@@ -785,7 +789,8 @@ export const mailHandlers: Handlers = {
   mail_thread: ({ threadId, mailbox }): ThreadDetail => {
     const s = summary(Number(threadId));
     if (!s) throw { kind: "notFound", message: "This conversation no longer exists." };
-    const mb = mailbox as Mailbox | null;
+    let mb = mailbox as Mailbox | null;
+    while (mb?.kind === "sender") mb = mb.within;
     const showRemoved =
       !!mb && (mb.kind === "unified" || mb.kind === "accountRole") && (mb.role === "trash" || mb.role === "junk");
     const ms = threadMessages(Number(threadId));

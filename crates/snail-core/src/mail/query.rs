@@ -91,6 +91,14 @@ fn mailbox_filter(mailbox: &Mailbox) -> (String, Vec<Value>) {
             }
             cond
         }
+        Mailbox::Sender { email, within, .. } => {
+            let (inner, inner_args) = mailbox_filter(within);
+            args.extend(inner_args);
+            args.push(Value::Text(email.trim().to_lowercase()));
+            format!(
+                "({inner}) AND EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = t.id AND lower(m.from_email) = ?)"
+            )
+        }
     };
     (cond, args)
 }
@@ -151,11 +159,7 @@ fn thread_summary(c: &Connection, id: i64) -> Result<Option<ThreadSummary>> {
 
 pub fn thread_detail(c: &Connection, thread_id: i64, mailbox: Option<&Mailbox>) -> Result<ThreadDetail> {
     let thread = thread_summary(c, thread_id)?.ok_or_else(|| Error::NotFound("This conversation no longer exists.".into()))?;
-    let show_removed = matches!(
-        mailbox,
-        Some(Mailbox::Unified { role: FolderRole::Trash | FolderRole::Junk })
-            | Some(Mailbox::AccountRole { role: FolderRole::Trash | FolderRole::Junk, .. })
-    );
+    let show_removed = mailbox.is_some_and(Mailbox::shows_removed);
     let mut stmt = c.prepare(
         "SELECT m.id, m.account_id, m.thread_id, m.from_name, m.from_email, m.to_json, m.cc_json, m.bcc_json,
                 m.reply_to_json, m.subject, m.date, m.snippet, m.seen, m.flagged, m.draft, m.has_attachments,

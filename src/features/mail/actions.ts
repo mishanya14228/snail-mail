@@ -3,13 +3,14 @@ import { useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/r
 import { api, errorMessage } from "@/lib/ipc";
 import { useUi } from "@/lib/store";
 import type { MailAction, Mailbox, ThreadPage, ThreadSummary } from "@/lib/types";
-import { listedThreads, threadsKey } from "./queries";
+import { baseMailbox, listedThreads, threadsKey } from "./queries";
 import { useMail } from "./store";
 
 type Pages = InfiniteData<ThreadPage, number>;
 
 /** Would `action` make the thread leave the list currently shown for `mailbox`? */
-export function removesFrom(action: MailAction, mailbox: Mailbox): boolean {
+export function removesFrom(action: MailAction, shown: Mailbox): boolean {
+  const mailbox = baseMailbox(shown);
   const role = mailbox.kind === "unified" || mailbox.kind === "accountRole" ? mailbox.role : null;
   switch (action.kind) {
     case "done":

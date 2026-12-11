@@ -20,7 +20,7 @@ import { useUi } from "@/lib/store";
 import type { Account, Folder, FolderRole, Mailbox } from "@/lib/types";
 import { Spinner } from "@/components/ui";
 import { openComposer } from "./compose";
-import { ROLE_LABELS, sameMailbox, useDrafts, useFolders } from "./queries";
+import { baseMailbox, ROLE_LABELS, sameMailbox, useDrafts, useFolders } from "./queries";
 import { useMail } from "./store";
 
 const ROLE_ORDER: FolderRole[] = ["inbox", "drafts", "sent", "archive", "all", "junk", "trash"];
@@ -105,7 +105,8 @@ function AccountGroup({
   multi: boolean;
   localDrafts: number;
 }) {
-  const mailbox = useUi((s) => s.mailbox);
+  // A sender filter keeps its mailbox highlighted.
+  const mailbox = baseMailbox(useUi((s) => s.mailbox));
   const setMailbox = useUi((s) => s.setMailbox);
   const [open, setOpen] = useState(true);
   const [reauthBusy, setReauthBusy] = useState(false);
@@ -205,7 +206,8 @@ function AccountGroup({
 
 /** Mail section of the left sidebar: Compose, unified mailboxes, then each account's folders. */
 export function MailSidebar() {
-  const mailbox = useUi((s) => s.mailbox);
+  // A sender filter keeps its mailbox highlighted.
+  const mailbox = baseMailbox(useUi((s) => s.mailbox));
   const setMailbox = useUi((s) => s.setMailbox);
   const { data: accounts } = useAccounts();
   const { data: folders } = useFolders();

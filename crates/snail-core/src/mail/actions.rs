@@ -417,11 +417,7 @@ fn apply_action(c: &Connection, message_ids: &[i64], action: &MailAction) -> Res
 
 /// Which messages of the given threads an action applies to.
 fn thread_targets(c: &Connection, thread_ids: &[i64], action: &MailAction, mailbox: Option<&Mailbox>) -> Result<Vec<i64>> {
-    let viewing_removed = matches!(
-        mailbox,
-        Some(Mailbox::Unified { role: FolderRole::Trash | FolderRole::Junk })
-            | Some(Mailbox::AccountRole { role: FolderRole::Trash | FolderRole::Junk, .. })
-    );
+    let viewing_removed = mailbox.is_some_and(Mailbox::shows_removed);
     let mut out = Vec::new();
     let mut stmt = c.prepare_cached(
         "SELECT m.id, m.seen, m.flagged,
