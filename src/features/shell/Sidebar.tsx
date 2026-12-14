@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Settings } from "lucide-react";
+import { Calendar, Globe, Mail, Settings } from "lucide-react";
 import { useUi } from "@/lib/store";
 import { DragBar, IconButton } from "@/components/ui";
 
@@ -16,26 +16,27 @@ export function Sidebar({ children }: { children?: React.ReactNode }) {
       {/* Leaves room for the macOS traffic lights under the overlay title bar. */}
       <DragBar className="justify-end px-3">
         <div className="flex rounded-lg bg-hover p-0.5" role="tablist" aria-label="Section">
-          {/* Text only: three labels with icons would run into the traffic lights. */}
+          {/* Icons only: three labels would crowd the traffic lights. Names show in tooltips. */}
           {(
             [
-              ["mail", "Mail"],
-              ["calendar", "Calendar"],
-              ["pages", "Pages"],
+              ["mail", "Mail", Mail],
+              ["calendar", "Calendar", Calendar],
+              ["pages", "Pages", Globe],
             ] as const
-          ).map(([id, label], i) => (
+          ).map(([id, label, Icon], i) => (
             <button
               key={id}
               role="tab"
               aria-selected={active === id}
+              aria-label={label}
               title={`${label} (⌘${i + 1})`}
               onClick={() => setMode(id)}
               className={clsx(
-                "flex h-6 items-center rounded-md px-[7px] text-[12px] font-medium transition-colors",
+                "flex h-7 w-[34px] items-center justify-center rounded-md transition-colors",
                 active === id ? "bg-elevated text-fg shadow-sm" : "text-muted hover:text-fg",
               )}
             >
-              {label}
+              <Icon className="size-4" aria-hidden />
             </button>
           ))}
         </div>
