@@ -58,6 +58,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         calendar::cal_set_visible,
         calendar::cal_set_account_visible,
         calendar::cal_events,
+        calendar::cal_search,
         calendar::cal_event_detail,
         calendar::cal_event_create,
         calendar::cal_event_update,
