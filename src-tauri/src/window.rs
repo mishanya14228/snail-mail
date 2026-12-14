@@ -52,7 +52,7 @@ fn is_app_url(url: &Url) -> bool {
     }
 }
 
-fn open_outside(app: &AppHandle, url: &Url) {
+pub(crate) fn open_outside(app: &AppHandle, url: &Url) {
     match url.scheme() {
         "http" | "https" => {
             if let Err(e) = app.opener().open_url(url.as_str(), None::<&str>) {
@@ -67,8 +67,10 @@ fn open_outside(app: &AppHandle, url: &Url) {
     }
 }
 
+// The main window is looked up as a plain window: once a pinned page adds a second webview to
+// it, Tauri no longer reports it as a webview window.
 pub fn show_main(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+    if let Some(window) = app.get_window(MAIN_WINDOW) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -76,7 +78,7 @@ pub fn show_main(app: &AppHandle) {
 }
 
 pub fn set_badge(app: &AppHandle, count: i64) {
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+    if let Some(window) = app.get_window(MAIN_WINDOW) {
         let _ = window.set_badge_count(if count > 0 { Some(count) } else { None });
     }
 }

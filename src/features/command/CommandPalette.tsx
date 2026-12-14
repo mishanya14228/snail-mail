@@ -40,6 +40,7 @@ function useGlobalCommands() {
       go("junk", "Spam", ["junk"]),
       { id: "go-mail", group: "Go to", title: "Go to Mail", shortcut: "⌘1", run: () => useUi.getState().setMode("mail") },
       { id: "go-calendar", group: "Go to", title: "Go to Calendar", shortcut: "⌘2", run: () => useUi.getState().setMode("calendar") },
+      { id: "go-pages", group: "Go to", title: "Go to Pages", shortcut: "⌘3", keywords: ["web", "pinned"], run: () => useUi.getState().setMode("pages") },
       { id: "settings", group: "App", title: "Settings", shortcut: "⌘,", keywords: ["preferences", "accounts"], run: () => useUi.getState().openSettings() },
       { id: "sync", group: "App", title: "Sync now", keywords: ["refresh", "fetch", "check mail"], run: () => void api.app.syncNow() },
       {

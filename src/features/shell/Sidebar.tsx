@@ -1,9 +1,9 @@
 import clsx from "clsx";
-import { CalendarDays, Mail, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import { useUi } from "@/lib/store";
 import { DragBar, IconButton } from "@/components/ui";
 
-/** Left column: window controls area, Mail / Calendar switch, mode content, settings. */
+/** Left column: window controls area, Mail / Calendar / Pages switch, mode content, settings. */
 export function Sidebar({ children }: { children?: React.ReactNode }) {
   const mode = useUi((s) => s.mode);
   const lastMainMode = useUi((s) => s.lastMainMode);
@@ -16,24 +16,25 @@ export function Sidebar({ children }: { children?: React.ReactNode }) {
       {/* Leaves room for the macOS traffic lights under the overlay title bar. */}
       <DragBar className="justify-end px-3">
         <div className="flex rounded-lg bg-hover p-0.5" role="tablist" aria-label="Section">
+          {/* Text only: three labels with icons would run into the traffic lights. */}
           {(
             [
-              ["mail", "Mail", <Mail key="m" className="size-3.5" />],
-              ["calendar", "Calendar", <CalendarDays key="c" className="size-3.5" />],
+              ["mail", "Mail"],
+              ["calendar", "Calendar"],
+              ["pages", "Pages"],
             ] as const
-          ).map(([id, label, icon]) => (
+          ).map(([id, label], i) => (
             <button
               key={id}
               role="tab"
               aria-selected={active === id}
-              title={`${label} (⌘${id === "mail" ? 1 : 2})`}
+              title={`${label} (⌘${i + 1})`}
               onClick={() => setMode(id)}
               className={clsx(
-                "flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors",
+                "flex h-6 items-center rounded-md px-[7px] text-[12px] font-medium transition-colors",
                 active === id ? "bg-elevated text-fg shadow-sm" : "text-muted hover:text-fg",
               )}
             >
-              {icon}
               {label}
             </button>
           ))}
