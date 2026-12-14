@@ -222,7 +222,7 @@ impl Core {
             .clone()
             .ok_or_else(|| Error::Invalid(format!("{} has no SMTP settings", account.email)))?;
 
-        let mut html = out.html.clone();
+        let mut html = paragraph_spacing(&out.html);
         let mut text = out.text.clone();
         let mut in_reply_to = None;
         let mut references = Vec::new();
@@ -440,9 +440,32 @@ impl Core {
     }
 }
 
+/// Spacing the composer shows between paragraphs (`.compose-editor p` in index.css).
+const PARAGRAPH_STYLE: &str = "margin:0 0 0.5em";
+
+/// Makes the composer's HTML look in other mail clients the way it looked while typing. Each
+/// line is a `<p>`: an empty one (a blank line) gets a `<br>` so it keeps its height, and every
+/// one gets its spacing inline, because a quoted original may carry a global style such as
+/// Outlook's `P {margin:0}` that would otherwise collapse it.
+fn paragraph_spacing(html: &str) -> String {
+    html.replace("<p></p>", "<p><br></p>").replace("<p>", &format!("<p style=\"{PARAGRAPH_STYLE}\">"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blank_lines_and_paragraph_spacing_survive_sending() {
+        let html = "<p>Hi Dana,</p><p></p><p>Thanks!</p><p>Kind regards,</p><p>Alex</p>";
+        let s = r#"<p style="margin:0 0 0.5em">"#;
+        assert_eq!(
+            paragraph_spacing(html),
+            format!("{s}Hi Dana,</p>{s}<br></p>{s}Thanks!</p>{s}Kind regards,</p>{s}Alex</p>")
+        );
+        // Text that merely looks like markup arrives escaped and stays untouched.
+        assert_eq!(paragraph_spacing("<p>&lt;p&gt;&lt;/p&gt;</p>"), format!("{s}&lt;p&gt;&lt;/p&gt;</p>"));
+    }
 
     fn a(email: &str) -> Address {
         Address { name: None, email: email.into() }

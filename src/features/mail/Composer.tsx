@@ -193,7 +193,8 @@ function ComposerPanel({ init }: { init: ComposerInit }) {
       bcc: b,
       subject,
       html: editor?.getHTML() ?? "",
-      text: editor?.getText({ blockSeparator: "\n\n" }) ?? "",
+      // One line per paragraph: a blank line in the editor is an empty paragraph of its own.
+      text: editor?.getText({ blockSeparator: "\n" }) ?? "",
       replyToMessage: init.replyToMessage,
       forwardOf: init.forwardOf,
       // A reopened draft has no quote preview but keeps the choice it was saved with.
