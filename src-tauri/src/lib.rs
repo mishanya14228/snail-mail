@@ -138,5 +138,28 @@ fn init_tracing() {
     use tracing_subscriber::EnvFilter;
     let filter = EnvFilter::try_from_env("SNAIL_LOG")
         .unwrap_or_else(|_| EnvFilter::new("info,snail=debug,snail_lib=debug,snail_core=debug"));
-    let _ = tracing_subscriber::fmt().with_env_filter(filter).with_target(false).try_init();
+    let fmt = tracing_subscriber::fmt().with_env_filter(filter).with_target(false);
+    match log_file() {
+        Some(file) => {
+            let _ = fmt.with_ansi(false).with_writer(std::sync::Mutex::new(file)).try_init();
+        }
+        None => {
+            let _ = fmt.try_init();
+        }
+    }
+}
+
+/// Release builds launched from Finder have nowhere to print to, so they log to
+/// ~/Library/Logs/Snail/snail.log. The previous file is kept as snail.log.1 once it passes 5 MB.
+fn log_file() -> Option<std::fs::File> {
+    if cfg!(debug_assertions) || !cfg!(target_os = "macos") {
+        return None;
+    }
+    let dir = PathBuf::from(std::env::var_os("HOME")?).join("Library/Logs/Snail");
+    std::fs::create_dir_all(&dir).ok()?;
+    let path = dir.join("snail.log");
+    if std::fs::metadata(&path).is_ok_and(|m| m.len() > 5 * 1024 * 1024) {
+        let _ = std::fs::rename(&path, dir.join("snail.log.1"));
+    }
+    std::fs::OpenOptions::new().create(true).append(true).open(path).ok()
 }

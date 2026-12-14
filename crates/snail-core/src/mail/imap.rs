@@ -6,7 +6,7 @@ use async_imap::Session;
 
 use crate::error::{Error, Result, is_temporary_refusal};
 use crate::models::ServerSettings;
-use crate::net::{MailStream, connect_imap};
+use crate::net::{MailStream, StallGuard, connect_imap};
 
 pub type ImapSession = Session<MailStream>;
 
@@ -57,6 +57,8 @@ pub struct Connection {
     pub opened_at: Instant,
     /// Mailbox currently selected, to avoid re-selecting.
     pub selected: Option<String>,
+    /// Lets IDLE switch off the stall timeout while it waits.
+    pub stall: StallGuard,
 }
 
 /// A sign-in the server refused for now; the scheduler retries it with backoff.
@@ -67,6 +69,7 @@ fn unavailable(server: &ServerSettings, message: String) -> Error {
 impl Connection {
     pub async fn open(server: &ServerSettings, auth: &Auth) -> Result<Self> {
         let (stream, greeting_consumed) = connect_imap(&server.host, server.port, server.security).await?;
+        let stall = stream.stall_guard();
         let mut client = async_imap::Client::new(stream);
         if !greeting_consumed {
             let greeting = client
@@ -113,7 +116,7 @@ impl Connection {
             }
         }
         tracing::debug!(host = %server.host, ?caps, "IMAP connected");
-        Ok(Self { session, caps, opened_at: Instant::now(), selected: None })
+        Ok(Self { session, caps, opened_at: Instant::now(), selected: None, stall })
     }
 
     /// Selects `path` unless it is already selected.

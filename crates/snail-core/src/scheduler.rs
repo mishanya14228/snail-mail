@@ -448,7 +448,7 @@ async fn watchdog(core: Core) {
         last_mono = Instant::now();
         if wall > mono + Duration::from_secs(30) {
             tracing::info!(slept_secs = (wall - mono).as_secs(), "woke from sleep: reconnecting");
-            core.imap_pool.reset_all().await;
+            core.imap_pool.reset_all();
             for w in core.scheduler.all() {
                 w.reset_idle.notify_one();
             }

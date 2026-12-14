@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use tokio::sync::{Mutex, OwnedMutexGuard};
@@ -21,11 +22,15 @@ const CHECK_AFTER: Duration = Duration::from_secs(5 * 60);
 struct Slot {
     conn: Option<Connection>,
     last_used: Instant,
+    /// The pool generation the connection was opened in.
+    generation: u64,
 }
 
 #[derive(Default)]
 pub struct ImapPool {
     slots: std::sync::Mutex<HashMap<String, Arc<Mutex<Slot>>>>,
+    /// Bumped after the Mac wakes up: connections from an older generation are not reused.
+    generation: AtomicU64,
 }
 
 impl ImapPool {
@@ -33,7 +38,7 @@ impl ImapPool {
         let mut map = self.slots.lock().expect("pool poisoned");
         Arc::clone(
             map.entry(account_id.to_string())
-                .or_insert_with(|| Arc::new(Mutex::new(Slot { conn: None, last_used: Instant::now() }))),
+                .or_insert_with(|| Arc::new(Mutex::new(Slot { conn: None, last_used: Instant::now(), generation: 0 }))),
         )
     }
 
@@ -47,14 +52,15 @@ impl ImapPool {
         }
     }
 
-    /// Drops every connection (after the Mac wakes up, connections are usually dead).
-    pub async fn reset_all(&self) {
-        let slots: Vec<_> = self.slots.lock().expect("pool poisoned").values().cloned().collect();
-        for s in slots {
-            if let Ok(mut g) = s.try_lock() {
-                g.conn = None;
-            }
-        }
+    /// Retires every connection (after the Mac wakes up, connections are usually dead). One in
+    /// use right now is replaced when it is next taken; until then the stall timeout ends a
+    /// command stuck on it.
+    pub fn reset_all(&self) {
+        self.generation.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn generation(&self) -> u64 {
+        self.generation.load(Ordering::Relaxed)
     }
 }
 
@@ -95,6 +101,12 @@ impl Core {
         let slot = self.imap_pool.slot(account_id);
         let mut guard = slot.lock_owned().await;
 
+        let generation = self.imap_pool.generation();
+        if guard.generation != generation {
+            guard.conn = None;
+        }
+        // `Instant` stands still while the Mac sleeps, so a wake-up does not make this stale;
+        // `reset_all` covers that.
         let stale = guard.last_used.elapsed() > CHECK_AFTER;
         if let Some(conn) = guard.conn.as_mut() {
             let too_old = conn.age() > MAX_AGE;
@@ -116,6 +128,7 @@ impl Core {
         }
 
         guard.conn = Some(self.connect_imap(account_id).await?);
+        guard.generation = generation;
         Ok(ConnGuard { guard })
     }
 
