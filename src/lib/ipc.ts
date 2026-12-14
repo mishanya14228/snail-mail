@@ -115,6 +115,8 @@ export const api = {
       call<void>("cal_set_account_visible", { accountId, visible }),
     /** Instances overlapping [start, end); ISO dates or instants. Loads the range if needed. */
     events: (start: string, end: string) => call<EventInstance[]>("cal_events", { start, end }),
+    /** Synced events in visible calendars whose title contains `query`, any case, by start. */
+    search: (query: string) => call<EventInstance[]>("cal_search", { query }),
     detail: (calendarId: string, eventId: string) => call<EventDetail>("cal_event_detail", { calendarId, eventId }),
     create: (input: EventInput) => call<EventInstance>("cal_event_create", { input }),
     update: (calendarId: string, eventId: string, input: EventInput, scope: EditScope) =>

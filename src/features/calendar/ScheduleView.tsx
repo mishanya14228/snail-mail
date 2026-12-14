@@ -62,67 +62,15 @@ export function ScheduleView({
     return () => io.disconnect();
   }, [scheduleDays, setScheduleDays, loading]);
 
-  const now = Date.now();
-
   return (
     <div className="h-full overflow-y-auto" data-testid="schedule-view">
       <div className="mx-auto max-w-4xl px-4 py-2">
         {groups.length === 0 && !loading && (
           <div className="py-16 text-center text-[13px] text-muted">No upcoming events in visible calendars.</div>
         )}
-        {groups.map(({ day, items }) => {
-          const today = isToday(day);
-          return (
-            <div key={dateKey(day)} className="flex border-b border-line py-2 last:border-b-0" data-testid={`schedule-day-${dateKey(day)}`}>
-              <div className="flex w-[120px] shrink-0 items-start gap-2 pt-1">
-                <span
-                  className={clsx(
-                    "flex size-[30px] items-center justify-center rounded-full text-[20px] leading-none",
-                    today ? "bg-accent text-accent-fg" : "text-fg",
-                  )}
-                >
-                  {day.getDate()}
-                </span>
-                <span className={clsx("pt-[7px] text-[11px] font-medium uppercase", today ? "text-accent" : "text-muted")}>
-                  {monthWeekdayFmt.format(day)}
-                </span>
-              </div>
-              <div className="min-w-0 flex-1">
-                {items.length === 0 && <div className="py-2 text-[13px] text-muted">Nothing planned for today</div>}
-                {items.map((e) => {
-                  const past = dimPast && e.end.getTime() <= now;
-                  return (
-                    <button
-                      key={e.key}
-                      type="button"
-                      data-event-key={e.key}
-                      onClick={(ev) => openFromElement(e, ev.currentTarget)}
-                      className={clsx(
-                        "flex w-full items-center gap-4 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-hover",
-                        past && "opacity-55",
-                      )}
-                    >
-                      <span className="w-[150px] shrink-0 text-muted">{timeText(e, day)}</span>
-                      <ColorDot color={e.color} hollow={e.pending || e.declined} className="size-3" />
-                      <span className={clsx("flex min-w-0 flex-1 items-center gap-1.5", e.declined && "line-through text-muted")}>
-                        <TypeIcon e={e} className="size-3.5 text-muted" />
-                        <span className="truncate font-medium">{e.ev.title || "(No title)"}</span>
-                        {e.ev.location && (
-                          <span className="flex min-w-0 items-center gap-1 truncate text-muted">
-                            <MapPin className="size-3 shrink-0" />
-                            <span className="truncate">{e.ev.location}</span>
-                          </span>
-                        )}
-                        {e.ev.conferenceUrl && <Video className="size-3.5 shrink-0 text-muted" aria-label="Video call" />}
-                      </span>
-                      {e.cal && <span className="hidden max-w-[160px] shrink-0 truncate text-[12px] text-faint lg:inline">{e.cal.name}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
+        {groups.map(({ day, items }) => (
+          <ScheduleDay key={dateKey(day)} day={day} items={items} dimPast={dimPast} />
+        ))}
         <div ref={sentinel} className="flex justify-center py-4">
           {loading ? (
             <Spinner className="size-4 text-muted" />
@@ -134,5 +82,92 @@ export function ScheduleView({
         </div>
       </div>
     </div>
+  );
+}
+
+const yearFmt = new Intl.DateTimeFormat(undefined, { year: "numeric" });
+
+/** One day of the schedule: the date on the left, its events on the right. */
+export function ScheduleDay({
+  day,
+  items,
+  dimPast,
+  highlight,
+}: {
+  day: Date;
+  items: CalEvent[];
+  dimPast: boolean;
+  /** Text to mark in each title (search results). */
+  highlight?: string;
+}) {
+  const today = isToday(day);
+  const now = Date.now();
+  const otherYear = day.getFullYear() !== new Date().getFullYear();
+  return (
+    <div className="flex border-b border-line py-2 last:border-b-0" data-testid={`schedule-day-${dateKey(day)}`}>
+      <div className="flex w-[120px] shrink-0 items-start gap-2 pt-1">
+        <span
+          className={clsx(
+            "flex size-[30px] shrink-0 items-center justify-center rounded-full text-[20px] leading-none",
+            today ? "bg-accent text-accent-fg" : "text-fg",
+          )}
+        >
+          {day.getDate()}
+        </span>
+        <span className={clsx("pt-[7px] text-[11px] font-medium uppercase leading-tight", today ? "text-accent" : "text-muted")}>
+          {monthWeekdayFmt.format(day)}
+          {otherYear && <span className="block">{yearFmt.format(day)}</span>}
+        </span>
+      </div>
+      <div className="min-w-0 flex-1">
+        {items.length === 0 && <div className="py-2 text-[13px] text-muted">Nothing planned for today</div>}
+        {items.map((e) => {
+          const past = dimPast && e.end.getTime() <= now;
+          return (
+            <button
+              key={e.key}
+              type="button"
+              data-event-key={e.key}
+              onClick={(ev) => openFromElement(e, ev.currentTarget)}
+              className={clsx(
+                "flex w-full items-center gap-4 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-hover",
+                past && "opacity-55",
+              )}
+            >
+              <span className="w-[150px] shrink-0 text-muted">{timeText(e, day)}</span>
+              <ColorDot color={e.color} hollow={e.pending || e.declined} className="size-3" />
+              <span className={clsx("flex min-w-0 flex-1 items-center gap-1.5", e.declined && "line-through text-muted")}>
+                <TypeIcon e={e} className="size-3.5 text-muted" />
+                <span className="truncate font-medium">
+                  <Highlighted text={e.ev.title || "(No title)"} query={highlight} />
+                </span>
+                {e.ev.location && (
+                  <span className="flex min-w-0 items-center gap-1 truncate text-muted">
+                    <MapPin className="size-3 shrink-0" />
+                    <span className="truncate">{e.ev.location}</span>
+                  </span>
+                )}
+                {e.ev.conferenceUrl && <Video className="size-3.5 shrink-0 text-muted" aria-label="Video call" />}
+              </span>
+              {e.cal && <span className="hidden max-w-[160px] shrink-0 truncate text-[12px] text-faint lg:inline">{e.cal.name}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** `text` with the first case-insensitive match of `query` marked. */
+function Highlighted({ text, query }: { text: string; query?: string }) {
+  const needle = query?.trim().toLowerCase();
+  const i = needle ? text.toLowerCase().indexOf(needle) : -1;
+  if (!needle || i < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark className="rounded-[3px] bg-selected-strong text-inherit">{text.slice(i, i + needle.length)}</mark>
+      {text.slice(i + needle.length)}
+    </>
   );
 }

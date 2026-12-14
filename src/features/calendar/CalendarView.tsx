@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { DropdownMenu } from "radix-ui";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
 import { Button, DragBar, IconButton, Kbd } from "@/components/ui";
 import { usePaletteCommands, type PaletteCommand } from "@/lib/commands";
 import { useHotkeys } from "@/lib/hotkeys";
@@ -16,6 +16,7 @@ import { DayList } from "./DayList";
 import { defaultSlot } from "./draft";
 import { EventEditor } from "./EventEditor";
 import { EventPopover, useDeleteFlow } from "./EventPopover";
+import { SearchBar, SearchResults, useSearchResults } from "./EventSearch";
 import { useVisibleEvents } from "./model";
 import { MonthGrid } from "./MonthGrid";
 import { prefetchEvents, useEventDetail } from "./queries";
@@ -59,6 +60,16 @@ function useNavigation() {
         useCal.getState().setMiniMonth(null);
         const { calendarView, calendarDate } = useUi.getState();
         setDate(dateKey(stepAnchor(calendarView, parseDateKey(calendarDate), dir)));
+      },
+      /** Opens event search, keeping the query if it is already open. */
+      search: () => {
+        closeTransient();
+        const s = useCal.getState();
+        s.setSearch(s.search ?? "");
+      },
+      closeSearch: () => {
+        closeTransient();
+        useCal.getState().setSearch(null);
       },
       create: () => {
         const slot = defaultSlot(parseDateKey(useUi.getState().calendarDate));
@@ -122,7 +133,19 @@ export function CalendarView() {
     () => rangeFor(view, anchor, weekStart, scheduleDays),
     [view, anchor, weekStart, scheduleDays],
   );
-  const { events, isLoading, isFetching } = useVisibleEvents(range.start, range.end);
+  const { events: rangeEvents, isLoading, isFetching } = useVisibleEvents(range.start, range.end);
+  const searching = useCal((s) => s.search !== null);
+  const found = useSearchResults();
+  // Popovers and shortcuts act on what is on screen.
+  const events = searching ? found.events : rangeEvents;
+
+  // Going to another date or view (toolbar, mini calendar, notification) leaves search.
+  const shownAt = useRef({ calendarDate, view });
+  useEffect(() => {
+    if (shownAt.current.calendarDate === calendarDate && shownAt.current.view === view) return;
+    shownAt.current = { calendarDate, view };
+    useCal.getState().setSearch(null);
+  }, [calendarDate, view]);
   const weeks = useMemo(() => (view === "month" ? monthWeeks(anchor, weekStart) : []), [view, anchor, weekStart]);
 
   // Load the neighbouring ranges so prev / next is instant.
@@ -165,7 +188,13 @@ export function CalendarView() {
       e: () => {
         if (openInstance?.canEdit) useCal.getState().openEditor({ event: openInstance, draft: null });
       },
-      escape: closeTransient,
+      "/": nav.search,
+      "meta+f": nav.search,
+      escape: () => {
+        const s = useCal.getState();
+        if (s.open || s.quick || s.dayList) closeTransient();
+        else if (s.search !== null) nav.closeSearch();
+      },
       delete: deleteOpen,
       backspace: deleteOpen,
     },
@@ -176,6 +205,7 @@ export function CalendarView() {
     () => [
       { id: "cal-new", group: "Calendar", title: "New event", shortcut: "C", keywords: ["create", "add", "meeting"], run: nav.create },
       { id: "cal-today", group: "Calendar", title: "Go to today", shortcut: "T", run: nav.today },
+      { id: "cal-search", group: "Calendar", title: "Search events", shortcut: "/", keywords: ["find", "title"], run: nav.search },
       ...VIEWS.map((v) => ({
         id: `cal-view-${v.id}`,
         group: "Calendar",
@@ -200,31 +230,49 @@ export function CalendarView() {
   return (
     <div className="flex min-w-0 flex-1 flex-col" data-testid="calendar-view" data-view={view}>
       <DragBar className="gap-1 border-b border-line pl-4 pr-3">
-        <Button variant="secondary" onClick={nav.today} title="Today (T)" className="mr-2">
-          Today
-        </Button>
-        <IconButton label="Previous (K)" onClick={() => nav.step(-1)}>
-          <ChevronLeft className="size-5" />
-        </IconButton>
-        <IconButton label="Next (J)" onClick={() => nav.step(1)}>
-          <ChevronRight className="size-5" />
-        </IconButton>
-        <h1 className="ml-2 min-w-0 truncate text-[19px] font-normal text-fg" data-testid="range-title" aria-live="polite">
-          {title}
-        </h1>
-        <div className="flex-1" data-tauri-drag-region />
-        <IconButton label="Refresh" onClick={refresh.run} disabled={refresh.busy}>
-          <RefreshCw className={clsx("size-4", (refresh.busy || (isFetching && !isLoading)) && "animate-spin")} />
-        </IconButton>
-        <ViewMenu view={view} label={viewLabel} onChange={nav.view} />
+        {searching ? (
+          <>
+            <SearchBar onClose={nav.closeSearch} />
+            <div className="flex-1" data-tauri-drag-region />
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={nav.today} title="Today (T)" className="mr-2">
+              Today
+            </Button>
+            <IconButton label="Previous (K)" onClick={() => nav.step(-1)}>
+              <ChevronLeft className="size-5" />
+            </IconButton>
+            <IconButton label="Next (J)" onClick={() => nav.step(1)}>
+              <ChevronRight className="size-5" />
+            </IconButton>
+            <h1 className="ml-2 min-w-0 truncate text-[19px] font-normal text-fg" data-testid="range-title" aria-live="polite">
+              {title}
+            </h1>
+            <div className="flex-1" data-tauri-drag-region />
+            <IconButton label="Search events (/)" onClick={nav.search}>
+              <Search className="size-4" />
+            </IconButton>
+            <IconButton label="Refresh" onClick={refresh.run} disabled={refresh.busy}>
+              <RefreshCw className={clsx("size-4", (refresh.busy || (isFetching && !isLoading)) && "animate-spin")} />
+            </IconButton>
+            <ViewMenu view={view} label={viewLabel} onChange={nav.view} />
+          </>
+        )}
       </DragBar>
 
       <div className="relative min-h-0 flex-1">
-        {(view === "day" || view === "4day" || view === "week") && (
-          <TimeGrid days={range.days} events={events} dimPast={dimPast} />
+        {searching ? (
+          <SearchResults query={found.query} events={found.events} loading={found.loading} dimPast={dimPast} />
+        ) : (
+          <>
+            {(view === "day" || view === "4day" || view === "week") && (
+              <TimeGrid days={range.days} events={events} dimPast={dimPast} />
+            )}
+            {view === "month" && weeks.length > 0 && <MonthGrid anchor={anchor} weeks={weeks} events={events} dimPast={dimPast} />}
+            {view === "schedule" && <ScheduleView days={range.days} events={events} dimPast={dimPast} loading={isFetching} />}
+          </>
         )}
-        {view === "month" && weeks.length > 0 && <MonthGrid anchor={anchor} weeks={weeks} events={events} dimPast={dimPast} />}
-        {view === "schedule" && <ScheduleView days={range.days} events={events} dimPast={dimPast} loading={isFetching} />}
       </div>
 
       <EventPopover events={events} ask={ask} />

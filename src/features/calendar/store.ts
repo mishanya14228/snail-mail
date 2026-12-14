@@ -56,6 +56,10 @@ interface CalendarUiState {
   miniMonth: string | null;
   setMiniMonth: (m: string | null) => void;
 
+  /** Event search: the query while search is open, null while it is closed. */
+  search: string | null;
+  setSearch: (q: string | null) => void;
+
   /** Days loaded by the schedule view. */
   scheduleDays: number;
   setScheduleDays: (n: number) => void;
@@ -84,6 +88,9 @@ export const useCal = create<CalendarUiState>((set) => ({
 
   miniMonth: null,
   setMiniMonth: (miniMonth) => set({ miniMonth }),
+
+  search: null,
+  setSearch: (search) => set({ search }),
 
   scheduleDays: 60,
   setScheduleDays: (scheduleDays) => set({ scheduleDays }),

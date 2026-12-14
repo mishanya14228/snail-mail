@@ -31,6 +31,17 @@ export function useEvents(start: Date, end: Date) {
   });
 }
 
+/** Synced events whose title contains `query`. Keeps the last results while the next load. */
+export function useEventSearch(query: string) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: ["events", "search", q],
+    queryFn: () => api.calendar.search(q),
+    enabled: q.length > 0,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function prefetchEvents(qc: QueryClient, start: Date, end: Date) {
   return qc.prefetchQuery({ queryKey: eventsKey(start, end), queryFn: () => fetchEvents(start, end) });
 }

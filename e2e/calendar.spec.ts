@@ -127,3 +127,42 @@ test("replying to an invitation updates the answer", async ({ page }) => {
   await yes.click();
   await expect(yes).toHaveAttribute("aria-pressed", "true");
 });
+
+test("searches event titles and lists matches like the schedule", async ({ page }) => {
+  await openCalendar(page);
+  await page.keyboard.press("/");
+  const input = page.getByTestId("event-search-input");
+  await expect(input).toBeFocused();
+  const results = page.getByTestId("event-search");
+  await expect(results).toContainText("Type to search event titles.");
+
+  // Case is ignored; titles that only mention the word elsewhere do not match.
+  await input.fill("SYNC");
+  await expect(page.getByTestId("event-search-count")).toHaveText(/^2 events with “SYNC” in the title/);
+  await expect(results.locator("mark")).toHaveText(["sync", "sync"]);
+  await expect(page.getByTestId("event-search-upcoming")).toContainText("Product sync");
+
+  // A past event sits under Past.
+  await input.fill("quarterly");
+  await expect(page.getByTestId("event-search-past")).toContainText("Quarterly review");
+  await expect(page.getByTestId("event-search-upcoming")).toHaveCount(0);
+
+  // A result opens the event popover.
+  await results.locator("[data-event-key]", { hasText: "Quarterly review" }).click();
+  const popover = page.getByTestId("event-popover");
+  await expect(popover.getByRole("heading", { name: /Quarterly review/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popover).toHaveCount(0);
+
+  await input.fill("no such meeting");
+  await expect(results).toContainText("No events with “no such meeting” in the title");
+
+  // Escape leaves search and brings the week back.
+  await input.press("Escape");
+  await expect(results).toHaveCount(0);
+  await expect(page.getByTestId("time-grid")).toBeVisible();
+
+  // The toolbar button opens it again with an empty field.
+  await page.getByRole("button", { name: "Search events (/)" }).click();
+  await expect(input).toHaveValue("");
+});

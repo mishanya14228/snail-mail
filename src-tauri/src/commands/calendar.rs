@@ -27,6 +27,11 @@ pub async fn cal_events(state: State<'_, AppState>, start: String, end: String) 
 }
 
 #[tauri::command]
+pub async fn cal_search(state: State<'_, AppState>, query: String) -> CmdResult<Vec<EventInstance>> {
+    state.core.search_events(&query).await
+}
+
+#[tauri::command]
 pub async fn cal_event_detail(state: State<'_, AppState>, calendar_id: String, event_id: String) -> CmdResult<EventDetail> {
     state.core.event_detail(&calendar_id, &event_id).await
 }

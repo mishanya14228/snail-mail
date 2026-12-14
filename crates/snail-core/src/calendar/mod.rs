@@ -298,6 +298,13 @@ impl Core {
             .await
     }
 
+    /// Synced events whose title contains `query` (any case), in visible calendars, by start.
+    /// Only what is cached is searched: the synced window plus any range the user has opened.
+    pub async fn search_events(&self, query: &str) -> Result<Vec<EventInstance>> {
+        let query = query.to_string();
+        self.db.read(move |c| store::search_events(c, &query)).await
+    }
+
     pub fn event_colors(&self) -> Vec<ColorOption> {
         store::EVENT_COLORS
             .iter()

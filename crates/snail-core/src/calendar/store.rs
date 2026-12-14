@@ -379,6 +379,35 @@ pub fn events_in_range(c: &Connection, start_ts: i64, end_ts: i64, start_date: &
         .collect::<rusqlite::Result<_>>()?)
 }
 
+/// Most results a title search returns.
+pub const SEARCH_LIMIT: usize = 500;
+
+/// Cached instances in visible calendars whose title contains `query`, ignoring case in any
+/// script (SQLite's LIKE and lower() only fold ASCII, so matching happens here), by start.
+pub fn search_events(c: &Connection, query: &str) -> Result<Vec<EventInstance>> {
+    let needle = query.trim().to_lowercase();
+    if needle.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut stmt = c.prepare(&format!(
+        "SELECT {EVENT_COLS} FROM events e JOIN calendars c ON c.id = e.calendar_id
+         JOIN accounts a ON a.id = c.account_id
+         WHERE c.visible = 1 AND a.calendar_enabled = 1 AND e.status != 'cancelled' AND e.title != ''
+         ORDER BY COALESCE(e.start_date, date(e.start_ts, 'unixepoch')), e.all_day DESC, COALESCE(e.start_ts, 0), e.title"
+    ))?;
+    let mut found = Vec::new();
+    for row in stmt.query_map([], instance_row)? {
+        let ev = row?;
+        if ev.title.to_lowercase().contains(&needle) {
+            found.push(ev);
+            if found.len() == SEARCH_LIMIT {
+                break;
+            }
+        }
+    }
+    Ok(found)
+}
+
 pub fn instance(c: &Connection, calendar_id: &str, event_id: &str) -> Result<Option<EventInstance>> {
     Ok(c.query_row(
         &format!(
@@ -499,6 +528,54 @@ mod tests {
             assert_eq!(events_in_range(c, 1796601600, 1796688000, "2026-12-07", "2026-12-08")?.len(), 1);
             // Outside the range.
             assert!(events_in_range(c, 1796774400, 1796860800, "2026-12-09", "2026-12-10")?.is_empty());
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn title_search_ignores_case_in_any_script_and_skips_hidden_calendars() {
+        let (db, _dir) = Db::open_temp();
+        db.write_blocking(Priority::High, |c| {
+            c.execute("INSERT INTO accounts(id, kind, email, color, created_at) VALUES ('a', 'google', 'me@x', '#000', 0)", [])?;
+            save_calendar_list(
+                c,
+                "a",
+                &[
+                    GCalendar { id: "me@x".into(), summary: Some("Me".into()), access_role: Some("owner".into()), primary: Some(true), ..Default::default() },
+                    GCalendar { id: "team@x".into(), summary: Some("Team".into()), access_role: Some("reader".into()), ..Default::default() },
+                ],
+            )?;
+            let ev = |id: &str, title: &str, start: serde_json::Value, end: serde_json::Value| -> serde_json::Result<GEvent> {
+                serde_json::from_value(serde_json::json!({ "id": id, "summary": title, "start": start, "end": end }))
+            };
+            let at = |t: &str| serde_json::json!({ "dateTime": t });
+            let day = |d: &str| serde_json::json!({ "date": d });
+            let me = calendar_id("a", "me@x");
+            replace_all(
+                c,
+                &me,
+                &[
+                    ev("r2", "Design REVIEW", at("2026-12-09T10:00:00Z"), at("2026-12-09T11:00:00Z"))?,
+                    ev("r1", "Code review", at("2026-12-01T10:00:00Z"), at("2026-12-01T11:00:00Z"))?,
+                    ev("r3", "Review week", day("2026-12-09"), day("2026-12-10"))?,
+                    ev("x1", "Lunch", at("2026-12-02T12:00:00Z"), at("2026-12-02T13:00:00Z"))?,
+                    ev("ru", "Собеседование в ЕПАМ", at("2026-12-15T11:30:00Z"), at("2026-12-15T12:00:00Z"))?,
+                ],
+            )?;
+            let team = calendar_id("a", "team@x");
+            replace_all(c, &team, &[ev("h1", "Team review", at("2026-12-03T10:00:00Z"), at("2026-12-03T11:00:00Z"))?])?;
+            c.execute("UPDATE calendars SET visible = 0 WHERE id = ?1", [&team])?;
+
+            let titles = |q: &str| -> Result<Vec<String>> { Ok(search_events(c, q)?.into_iter().map(|e| e.title).collect()) };
+            // By start; on one day the all-day event comes first.
+            assert_eq!(titles("review")?, ["Code review", "Review week", "Design REVIEW"]);
+            assert_eq!(titles("  собеседование ")?, ["Собеседование в ЕПАМ"]);
+            assert!(titles("")?.is_empty());
+            assert!(titles("standup")?.is_empty());
+
+            upsert_event(c, &me, &serde_json::from_value(serde_json::json!({ "id": "r1", "status": "cancelled" }))?)?;
+            assert_eq!(titles("review")?, ["Review week", "Design REVIEW"]);
             Ok(())
         })
         .unwrap();

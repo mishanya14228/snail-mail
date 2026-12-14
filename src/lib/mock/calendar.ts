@@ -583,6 +583,14 @@ export const calendarHandlers: Handlers = {
       return s < to && en > from;
     });
   },
+  cal_search: ({ query }) => {
+    const needle = String(query).trim().toLowerCase();
+    if (!needle) return [];
+    const visible = new Set(calendars.filter((c) => c.visible).map((c) => c.id));
+    return events
+      .filter((e) => e.status !== "cancelled" && visible.has(e.calendarId) && e.title.toLowerCase().includes(needle))
+      .sort((a, b) => bounds(a)[0] - bounds(b)[0]);
+  },
   cal_event_detail: ({ calendarId, eventId }) => detailOf(find(calendarId, eventId)),
   cal_event_create: ({ input }) => create(input as EventInput),
   cal_event_update: ({ calendarId, eventId, input, scope }) =>
