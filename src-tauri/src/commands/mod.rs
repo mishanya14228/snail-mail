@@ -4,6 +4,7 @@ mod accounts;
 mod app;
 mod calendar;
 mod mail;
+mod pages;
 mod platform;
 
 pub use snail_core::Error;
@@ -13,6 +14,12 @@ pub type CmdResult<T> = Result<T, Error>;
 
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
+        pages::page_show,
+        pages::page_hide_all,
+        pages::page_reload,
+        pages::page_back,
+        pages::page_open_in_browser,
+        pages::page_close,
         platform::platform_info,
         platform::platform_test_notification,
         platform::platform_test_keychain,

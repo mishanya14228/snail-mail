@@ -32,6 +32,14 @@ import type {
   ThreadPage,
 } from "./types";
 
+/** Where a page goes, in CSS pixels of the main window. */
+export interface PageBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 type Args = Record<string, unknown>;
@@ -116,6 +124,16 @@ export const api = {
     rsvp: (calendarId: string, eventId: string, response: RsvpResponse, scope: EditScope) =>
       call<void>("cal_rsvp", { calendarId, eventId, response, scope }),
     colors: () => call<ColorOption[]>("cal_colors"),
+  },
+
+  /** Pinned pages: native webviews laid over the content area (see src-tauri/src/commands/pages.rs). */
+  pages: {
+    show: (id: string, url: string, bounds: PageBounds) => call<void>("page_show", { id, url, bounds }),
+    hideAll: () => call<void>("page_hide_all"),
+    reload: (id: string) => call<void>("page_reload", { id }),
+    back: (id: string) => call<void>("page_back", { id }),
+    openInBrowser: (id: string, url: string) => call<void>("page_open_in_browser", { id, url }),
+    close: (id: string) => call<void>("page_close", { id }),
   },
 
   app: {

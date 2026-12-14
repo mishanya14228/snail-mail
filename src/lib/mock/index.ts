@@ -6,10 +6,12 @@
 //   ./accounts.ts  accounts, settings, sync
 //   ./mail.ts      folders, threads, messages, compose
 //   ./calendar.ts  calendars, events
+//   ./pages.ts     pinned pages (no-ops)
 
 import { accountHandlers, mockAccounts } from "./accounts";
 import { calendarHandlers } from "./calendar";
 import { mailHandlers } from "./mail";
+import { pageHandlers } from "./pages";
 import { platformHandlers } from "./platform";
 import type { Handlers } from "./types";
 
@@ -18,6 +20,7 @@ const handlers: Handlers = {
   ...accountHandlers,
   ...mailHandlers,
   ...calendarHandlers,
+  ...pageHandlers,
 };
 
 // Lets e2e tests and screenshot scripts adjust the mock world from the page

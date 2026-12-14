@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import type { Mailbox } from "./types";
 
-export type Mode = "mail" | "calendar" | "settings";
+export type Mode = "mail" | "calendar" | "pages" | "settings";
+export type MainMode = Exclude<Mode, "settings">;
 export type SettingsTab = "accounts" | "general" | "diagnostics";
 export type CalendarView = "day" | "4day" | "week" | "month" | "schedule";
 
@@ -9,7 +10,7 @@ interface UiState {
   mode: Mode;
   setMode: (mode: Mode) => void;
   /** Where to go back to when settings close. */
-  lastMainMode: "mail" | "calendar";
+  lastMainMode: MainMode;
 
   settingsTab: SettingsTab;
   openSettings: (tab?: SettingsTab) => void;

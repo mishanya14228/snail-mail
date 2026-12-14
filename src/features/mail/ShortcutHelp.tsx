@@ -15,6 +15,7 @@ const GROUPS: { title: string; items: [string[], string][] }[] = [
       [["⌘", "K"], "Command palette"],
       [["⌘", "1"], "Mail"],
       [["⌘", "2"], "Calendar"],
+      [["⌘", "3"], "Pages"],
     ],
   },
   {
