@@ -202,3 +202,18 @@ test("the recipient line opens every address of the message", async ({ page }) =
   await toggle.click();
   await expect(details).toHaveCount(0);
 });
+
+test("account groups in the sidebar start collapsed and remember being opened", async ({ page }) => {
+  const group = page.getByRole("button", { name: "alex@northwind.dev" });
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Receipts" })).toHaveCount(0);
+
+  await group.click();
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: "Receipts" })).toBeVisible();
+
+  // The choice outlives the sidebar being rebuilt, here by a reload.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "alex@northwind.dev" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: "alex.morgan@fastmail.example" })).toHaveAttribute("aria-expanded", "false");
+});

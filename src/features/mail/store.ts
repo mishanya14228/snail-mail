@@ -28,6 +28,10 @@ interface MailState {
   searchScope: SearchScope;
   setSearchScope: (scope: SearchScope) => void;
 
+  /** Accounts whose folders are shown in the sidebar; the rest stay collapsed. Remembered across launches. */
+  openAccounts: string[];
+  toggleAccount: (id: string) => void;
+
   toasts: Toast[];
   pushToast: (t: Omit<Toast, "id">) => number;
   dismissToast: (id: number) => void;
@@ -41,6 +45,17 @@ interface MailState {
 }
 
 let toastId = 1;
+
+const OPEN_ACCOUNTS_KEY = "snail.openAccounts";
+
+function savedOpenAccounts(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(OPEN_ACCOUNTS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 const SCOPE_KEY = "snail.searchScope";
 const SCOPES: SearchScope[] = ["sender", "senderSubject", "all"];
@@ -79,6 +94,20 @@ export const useMail = create<MailState>((set) => ({
     }
     set({ searchScope });
   },
+
+  openAccounts: savedOpenAccounts(),
+  toggleAccount: (id) =>
+    set((s) => {
+      const openAccounts = s.openAccounts.includes(id)
+        ? s.openAccounts.filter((a) => a !== id)
+        : [...s.openAccounts, id];
+      try {
+        localStorage.setItem(OPEN_ACCOUNTS_KEY, JSON.stringify(openAccounts));
+      } catch {
+        // No storage: the choice lasts until the app closes.
+      }
+      return { openAccounts };
+    }),
 
   toasts: [],
   pushToast: (t) => {
