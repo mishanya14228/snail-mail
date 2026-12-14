@@ -268,6 +268,34 @@ pub enum Mailbox {
         #[serde(default)]
         scope: SearchScope,
     },
+    /// Another mailbox narrowed to conversations with a message from one address.
+    #[serde(rename_all = "camelCase")]
+    Sender {
+        email: String,
+        /// The sender's display name, for the UI only.
+        #[serde(default)]
+        name: Option<String>,
+        within: Box<Mailbox>,
+    },
+}
+
+impl Mailbox {
+    /// The mailbox under any sender filter.
+    pub fn base(&self) -> &Mailbox {
+        match self {
+            Mailbox::Sender { within, .. } => within.base(),
+            m => m,
+        }
+    }
+
+    /// Whether this view lists trashed and spam messages (Trash or Spam, filtered or not).
+    pub fn shows_removed(&self) -> bool {
+        matches!(
+            self.base(),
+            Mailbox::Unified { role: FolderRole::Trash | FolderRole::Junk }
+                | Mailbox::AccountRole { role: FolderRole::Trash | FolderRole::Junk, .. }
+        )
+    }
 }
 
 /// Which parts of a message a search looks at.

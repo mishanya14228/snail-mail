@@ -164,3 +164,41 @@ test("search scope narrows results to the sender, or the sender and subject", as
   await expect(row(page, "Jonas shared")).toBeVisible();
   await expect(row(page, "Billing migration: cutover checklist")).toBeVisible();
 });
+
+test("clicking the sender narrows the list to their mail and keeps the conversation open", async ({ page }) => {
+  await row(page, "Q1 roadmap review — draft for Thursday").click();
+  await expect(page.getByTestId("thread-subject")).toHaveText("Q1 roadmap review — draft for Thursday");
+
+  // The newest message is Priya's.
+  await page.getByTestId("sender-name").filter({ hasText: "Priya Shah" }).last().click();
+  await expect(page.getByTestId("sender-filter")).toContainText("Priya Shah");
+  await expect(page.getByTestId("sender-status")).toContainText("priya@northwind.dev");
+  await expect(page.getByTestId("mailbox-title")).toHaveText("Inbox");
+  await expect(row(page, "Q1 roadmap review — draft for Thursday")).toBeVisible();
+  await expect(row(page, "Design review: new event editor")).toHaveCount(0);
+  await expect(page.getByTestId("thread-subject")).toHaveText("Q1 roadmap review — draft for Thursday");
+
+  await page.getByRole("button", { name: "Show all" }).click();
+  await expect(page.getByTestId("sender-filter")).toHaveCount(0);
+  await expect(row(page, "Design review: new event editor")).toBeVisible();
+  await expect(page.getByTestId("thread-subject")).toHaveText("Q1 roadmap review — draft for Thursday");
+});
+
+test("the recipient line opens every address of the message", async ({ page }) => {
+  await row(page, "Q1 roadmap review — draft for Thursday").click();
+  const toggle = page.getByTestId("recipients-toggle").last();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const details = page.getByTestId("recipient-details");
+  await expect(details).toContainText("priya@northwind.dev");
+  await expect(details).toContainText("To");
+  await expect(details).toContainText("Date");
+  await expect(details.getByText("you", { exact: true })).toBeVisible();
+
+  await details.getByRole("button", { name: "All mail from sender" }).click();
+  await expect(page.getByTestId("sender-filter")).toContainText("Priya Shah");
+
+  await toggle.click();
+  await expect(details).toHaveCount(0);
+});

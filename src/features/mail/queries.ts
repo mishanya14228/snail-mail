@@ -48,7 +48,9 @@ export function flattenThreads(pages: { threads: ThreadSummary[] }[] | undefined
   return out;
 }
 
-export function useThread(threadId: number | null, mailbox: Mailbox) {
+export function useThread(threadId: number | null, shown: Mailbox) {
+  // A sender filter does not change what a conversation shows, so it does not reload it.
+  const mailbox = baseMailbox(shown);
   return useQuery({
     queryKey: threadId === null ? ["thread", "none"] : [...threadKey(threadId), mailbox],
     queryFn: () => api.mail.thread(threadId!, mailbox),
@@ -100,7 +102,14 @@ export function mailboxTitle(mailbox: Mailbox, folders: Folder[] | undefined): s
       return "Pins";
     case "search":
       return "Search";
+    case "sender":
+      return mailboxTitle(mailbox.within, folders);
   }
+}
+
+/** The mailbox under any sender filter. */
+export function baseMailbox(mailbox: Mailbox): Mailbox {
+  return mailbox.kind === "sender" ? baseMailbox(mailbox.within) : mailbox;
 }
 
 /** Mailboxes where pinned threads are lifted into their own section. */
@@ -112,6 +121,7 @@ export function mailboxAccount(mailbox: Mailbox, folders: Folder[] | undefined):
   if (mailbox.kind === "accountRole") return mailbox.accountId;
   if (mailbox.kind === "folder") return folders?.find((f) => f.id === mailbox.folderId)?.accountId ?? null;
   if (mailbox.kind === "search") return mailbox.accountId;
+  if (mailbox.kind === "sender") return mailboxAccount(mailbox.within, folders);
   return null;
 }
 

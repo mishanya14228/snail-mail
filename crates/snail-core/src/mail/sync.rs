@@ -474,7 +474,7 @@ impl Core {
                     let mut stmt = c.prepare("SELECT id FROM accounts ORDER BY position")?;
                     stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
                 };
-                match &mailbox {
+                match mailbox.base() {
                     Mailbox::Unified { role } => {
                         for a in &accounts {
                             for r in roles(*role) {
@@ -488,7 +488,7 @@ impl Core {
                         }
                     }
                     Mailbox::Folder { folder_id } => out.extend(folders::folder(c, *folder_id)?),
-                    Mailbox::Pins | Mailbox::Search { .. } => {}
+                    Mailbox::Pins | Mailbox::Search { .. } | Mailbox::Sender { .. } => {}
                 }
                 Ok(out)
             })
