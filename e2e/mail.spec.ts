@@ -217,3 +217,30 @@ test("account groups in the sidebar start collapsed and remember being opened", 
   await expect(page.getByRole("button", { name: "alex@northwind.dev" })).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("button", { name: "alex.morgan@fastmail.example" })).toHaveAttribute("aria-expanded", "false");
 });
+
+test("loading images keeps the message at its height while slow images arrive", async ({ page }) => {
+  // A 1×1 PNG, served three seconds late, so the frame's load event waits on it.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+    "base64",
+  );
+  await page.route("https://images.weeklybyte.news/**", async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.fulfill({ contentType: "image/png", body: png });
+  });
+
+  await row(page, "The Weekly Byte #142").click();
+  const frame = page.getByTestId("message-body").last().locator("iframe");
+  await expect.poll(() => frame.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(400);
+  const before = await frame.evaluate((el) => el.getBoundingClientRect().height);
+
+  await page.getByTestId("remote-banner").getByRole("button", { name: "Load images" }).click();
+  // Sample the height while the images hang: it must never collapse.
+  const heights: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    heights.push(await frame.evaluate((el) => el.getBoundingClientRect().height));
+    await page.waitForTimeout(100);
+  }
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(before - 1);
+  await expect(page.getByTestId("remote-banner")).toHaveCount(0, { timeout: 6000 });
+});

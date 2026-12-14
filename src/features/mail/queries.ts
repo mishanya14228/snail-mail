@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useQuery, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { api } from "@/lib/ipc";
 import type { Folder, Mailbox, ThreadDetail, ThreadPage, ThreadSummary } from "@/lib/types";
 import { displayOrder, type ListFilter } from "./sections";
@@ -63,6 +69,8 @@ export function useMessageBody(messageId: number, allowRemote: boolean) {
   return useQuery({
     queryKey: ["thread", "body", messageId, allowRemote],
     queryFn: () => api.mail.body(messageId, allowRemote),
+    // "Load images" refetches the body; keep showing the old one meanwhile so the frame stays put.
+    placeholderData: keepPreviousData,
     staleTime: Infinity,
     gcTime: 5 * 60_000,
   });

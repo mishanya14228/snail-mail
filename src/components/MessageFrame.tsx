@@ -20,30 +20,28 @@ export function MessageFrame({ html, title = "Message" }: { html: string; title?
   useEffect(() => {
     const frame = ref.current;
     if (!frame) return;
-    let timer: number | undefined;
-    let ticks = 0;
-
     const measure = () => {
       const doc = frame.contentDocument;
-      if (!doc?.documentElement) return;
-      const h = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight ?? 0);
+      // Skip the empty about:blank the frame starts with.
+      if (!doc?.body || doc.URL !== "about:srcdoc") return;
+      const h = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
       if (h > 0) setHeight((prev) => (Math.abs(prev - h) > 1 ? h : prev));
     };
 
-    // Images and fonts change the height after load; keep measuring for a while.
-    const onLoad = () => {
+    // `load` waits for every remote image, which can take seconds, so the height is measured
+    // while the document loads as well, and for a while after, as images and fonts settle.
+    let afterLoad = 0;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
       measure();
-      ticks = 0;
-      window.clearInterval(timer);
-      timer = window.setInterval(() => {
-        measure();
-        if (++ticks > 40) window.clearInterval(timer);
-      }, 250);
-    };
+      const complete = frame.contentDocument?.URL === "about:srcdoc" && frame.contentDocument.readyState === "complete";
+      if ((complete && ++afterLoad > 50) || Date.now() - started > 60_000) window.clearInterval(timer);
+    }, 100);
+    measure();
 
-    frame.addEventListener("load", onLoad);
+    frame.addEventListener("load", measure);
     return () => {
-      frame.removeEventListener("load", onLoad);
+      frame.removeEventListener("load", measure);
       window.clearInterval(timer);
     };
   }, [html]);
