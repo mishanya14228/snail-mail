@@ -200,10 +200,19 @@ function Body({ message }: { message: MessageView }) {
       {b.hasRemoteContent && !b.remoteContentAllowed && (
         <div className="mx-5 mb-3 flex items-center gap-2 rounded-md bg-sunken px-3 py-2 text-[12px] text-muted" data-testid="remote-banner">
           <ImageOff className="size-3.5 shrink-0" />
-          <span className="flex-1">Images are hidden to protect your privacy.</span>
-          <button className="font-medium text-accent hover:underline" onClick={() => setAllowRemote(true)}>
-            Load images
-          </button>
+          {allowRemote ? (
+            <>
+              <span className="flex-1">Loading images…</span>
+              <Spinner className="size-3.5" />
+            </>
+          ) : (
+            <>
+              <span className="flex-1">Images are hidden to protect your privacy.</span>
+              <button className="font-medium text-accent hover:underline" onClick={() => setAllowRemote(true)}>
+                Load images
+              </button>
+            </>
+          )}
         </div>
       )}
       <div className="px-5 pb-4" data-testid="message-body">
