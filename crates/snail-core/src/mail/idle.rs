@@ -77,6 +77,7 @@ async fn session(
     };
     conn.select(&inbox_path).await?;
     let opened = conn.opened_at;
+    let stall = conn.stall.clone();
     let mut session = conn.session;
 
     loop {
@@ -84,11 +85,15 @@ async fn session(
         handle.init().await?;
         let outcome = {
             let (wait, _interrupt) = handle.wait_with_timeout(IDLE_TIMEOUT);
-            tokio::select! {
+            // The server is silent until something arrives; TCP keepalive notices a dead link.
+            stall.pause(true);
+            let r = tokio::select! {
                 r = wait => Some(r),
                 _ = stop.changed() => None,
                 _ = reset.notified() => None,
-            }
+            };
+            stall.pause(false);
+            r
         };
         let stopping = *stop.borrow();
         match outcome {
