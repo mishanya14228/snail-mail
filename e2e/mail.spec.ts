@@ -244,3 +244,21 @@ test("loading images keeps the message at its height while slow images arrive", 
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(before - 1);
   await expect(page.getByTestId("remote-banner")).toHaveCount(0, { timeout: 6000 });
 });
+
+test("saves a message or the whole conversation as .eml", async ({ page }) => {
+  await page.getByTestId("pinned-card").filter({ hasText: "Acme rollout" }).click();
+  await expect(page.getByTestId("thread-subject")).toHaveText("Acme rollout: SSO configuration");
+  const toast = page.getByTestId("toast");
+
+  // One message, from its hover actions: named by date and subject.
+  const last = page.getByTestId("message").last();
+  await last.locator("header").hover();
+  await last.getByRole("button", { name: "Save as .eml" }).click();
+  await expect(toast).toContainText(/^Saved “\d{4}-\d\d-\d\d .*SSO configuration\.eml”/);
+
+  // The toolbar saves every message of a longer conversation into a folder.
+  await row(page, "Dinner Saturday?").click();
+  await expect(page.getByTestId("thread-subject")).toHaveText("Dinner Saturday?");
+  await page.getByRole("button", { name: "Save conversation as .eml (3 files)" }).click();
+  await expect(toast).toContainText("Saved 3 messages to “Downloads”");
+});

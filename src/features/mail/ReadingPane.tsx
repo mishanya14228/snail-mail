@@ -12,12 +12,14 @@ import {
   Reply,
   ReplyAll,
   Trash2,
+  Download,
 } from "lucide-react";
 import { errorMessage } from "@/lib/ipc";
 import { useAccountMap } from "@/lib/queries";
 import { useUi } from "@/lib/store";
 import type { Folder, MessageView, ThreadDetail } from "@/lib/types";
 import { DragBar, EmptyState, IconButton, Kbd, Spinner } from "@/components/ui";
+import { saveConversationEml } from "./eml";
 import { useMailActions } from "./actions";
 import { openReply } from "./compose";
 import { CollapsedMessage, ExpandedMessage } from "./MessageItem";
@@ -180,6 +182,7 @@ export function ReadingPane() {
           <MailOpen className="size-4" />
         </IconButton>
         {folders && <MoveMenu thread={data} folders={folders} />}
+        <SaveConversationButton messages={data.messages} />
         <span className="mx-1.5 h-5 w-px bg-line" />
         <IconButton label="Reply (⇧R)" onClick={() => openReply(latest.id, "reply")}>
           <Reply className="size-4" />
@@ -271,5 +274,24 @@ export function ReadingPane() {
         </div>
       </div>
     </div>
+  );
+}
+
+function SaveConversationButton({ messages }: { messages: MessageView[] }) {
+  const [busy, setBusy] = useState(false);
+  const count = messages.filter((m) => !m.draft).length;
+  if (count === 0) return null;
+  return (
+    <IconButton
+      label={count > 1 ? `Save conversation as .eml (${count} files)` : "Save as .eml"}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await saveConversationEml(messages);
+        setBusy(false);
+      }}
+    >
+      {busy ? <Spinner className="size-4" /> : <Download className="size-4" />}
+    </IconButton>
   );
 }

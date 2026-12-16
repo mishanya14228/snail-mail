@@ -103,6 +103,43 @@ pub async fn mail_draft_delete(state: State<'_, AppState>, id: String) -> CmdRes
     state.core.delete_draft(&id).await
 }
 
+/// Saves a message's original source to a path the user picked in the save dialog.
+#[tauri::command]
+pub async fn mail_save_eml(state: State<'_, AppState>, message_id: i64, path: String) -> CmdResult<()> {
+    let path = PathBuf::from(path);
+    if !path.is_absolute() {
+        return Err(Error::Invalid("Choose where to save the file".into()));
+    }
+    state.core.save_eml(message_id, &path).await
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmlItem {
+    message_id: i64,
+    name: String,
+}
+
+/// Saves several messages into a folder the user picked, one .eml file each.
+#[tauri::command]
+pub async fn mail_save_emls(state: State<'_, AppState>, items: Vec<EmlItem>, dir: String) -> CmdResult<Vec<String>> {
+    let dir = PathBuf::from(dir);
+    if !dir.is_absolute() || !dir.is_dir() {
+        return Err(Error::Invalid("Choose a folder to save the messages in".into()));
+    }
+    let items = items.into_iter().map(|i| (i.message_id, i.name)).collect();
+    let written = state.core.save_emls(items, &dir).await?;
+    Ok(written.into_iter().map(|p| p.to_string_lossy().into_owned()).collect())
+}
+
+/// Shows a saved file selected in Finder.
+#[tauri::command]
+pub fn reveal_in_finder(app: AppHandle, path: String) -> CmdResult<()> {
+    app.opener()
+        .reveal_item_in_dir(PathBuf::from(path))
+        .map_err(|e| Error::Other(format!("Could not show the file: {e}")))
+}
+
 /// Writes the attachment to a private temporary folder and opens it with its default app.
 #[tauri::command]
 pub async fn mail_attachment_open(app: AppHandle, state: State<'_, AppState>, message_id: i64, index: usize) -> CmdResult<()> {

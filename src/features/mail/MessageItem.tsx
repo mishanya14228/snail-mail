@@ -25,6 +25,7 @@ import { openReply } from "./compose";
 import { formatListDate, formatMessageDate, formatSize } from "./format";
 import { filterBySender } from "./navigation";
 import { useMessageBody } from "./queries";
+import { saveMessageEml } from "./eml";
 import { useMail } from "./store";
 
 function recipientLine(m: MessageView, own: string | undefined): string {
@@ -318,6 +319,7 @@ export function ExpandedMessage({
             <IconButton size="sm" label="Forward" onClick={() => openReply(message.id, "forward")}>
               <Forward className="size-3.5" />
             </IconButton>
+            {!message.draft && <SaveEmlButton message={message} />}
           </div>
           <span className="text-[11.5px] text-faint">{formatMessageDate(message.date)}</span>
         </div>
@@ -325,5 +327,24 @@ export function ExpandedMessage({
       {details && <RecipientDetails message={message} account={account} />}
       <Body message={message} />
     </article>
+  );
+}
+
+/** Saves the message's original source; spins while a large message is downloaded first. */
+function SaveEmlButton({ message }: { message: MessageView }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <IconButton
+      size="sm"
+      label="Save as .eml"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await saveMessageEml(message);
+        setBusy(false);
+      }}
+    >
+      {busy ? <Spinner className="size-3.5" /> : <Download className="size-3.5" />}
+    </IconButton>
   );
 }

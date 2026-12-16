@@ -254,6 +254,26 @@ impl Core {
         Ok(())
     }
 
+    /// Saves a message's original source, exactly as the server has it, to `path` (.eml).
+    pub async fn save_eml(&self, message_id: i64, path: &std::path::Path) -> Result<()> {
+        let raw = self.message_source(message_id).await?;
+        tokio::fs::write(path, raw).await?;
+        Ok(())
+    }
+
+    /// Saves each message's source into `dir` as `<name>.eml`. Names are made safe for the file
+    /// system and never overwrite a file already there. Returns the paths written, in order.
+    pub async fn save_emls(&self, items: Vec<(i64, String)>, dir: &std::path::Path) -> Result<Vec<std::path::PathBuf>> {
+        let mut written = Vec::with_capacity(items.len());
+        for (message_id, name) in items {
+            let raw = self.message_source(message_id).await?;
+            let path = free_path(dir, &safe_file_stem(&name), "eml");
+            tokio::fs::write(&path, raw).await?;
+            written.push(path);
+        }
+        Ok(written)
+    }
+
     /// Writes an attachment to the app's attachment folder and returns its path (to open it).
     pub async fn attachment_file(&self, message_id: i64, index: usize) -> Result<std::path::PathBuf> {
         let raw = self.message_source(message_id).await?;
@@ -268,9 +288,49 @@ impl Core {
     }
 }
 
+/// A file name stem without path separators, control characters or a leading dot, at most
+/// 120 characters; "message" when nothing is left.
+pub fn safe_file_stem(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| if c == '/' || c == ':' || c == '\\' || c.is_control() { ' ' } else { c })
+        .collect();
+    let collapsed = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    let trimmed: String = collapsed.trim_start_matches('.').trim().chars().take(120).collect();
+    let trimmed = trimmed.trim_end().to_string();
+    if trimmed.is_empty() { "message".into() } else { trimmed }
+}
+
+/// `dir/stem.ext`, or `dir/stem 2.ext`, `stem 3.ext`… if taken.
+fn free_path(dir: &std::path::Path, stem: &str, ext: &str) -> std::path::PathBuf {
+    let first = dir.join(format!("{stem}.{ext}"));
+    if !first.exists() {
+        return first;
+    }
+    (2..)
+        .map(|n| dir.join(format!("{stem} {n}.{ext}")))
+        .find(|p| !p.exists())
+        .expect("some free name")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_stems_are_safe_and_files_never_overwritten() {
+        assert_eq!(safe_file_stem("2026-12-14 Re: Offer / v2"), "2026-12-14 Re Offer v2");
+        assert_eq!(safe_file_stem("..hidden\tname\n"), "hidden name");
+        assert_eq!(safe_file_stem("  ...  "), "message");
+        assert_eq!(safe_file_stem(&"Ж".repeat(300)).chars().count(), 120);
+
+        let dir = tempfile::tempdir().unwrap();
+        let a = free_path(dir.path(), "Offer", "eml");
+        assert_eq!(a.file_name().unwrap(), "Offer.eml");
+        std::fs::write(&a, b"x").unwrap();
+        let b = free_path(dir.path(), "Offer", "eml");
+        assert_eq!(b.file_name().unwrap(), "Offer 2.eml");
+    }
 
     #[test]
     fn fts_queries_are_prefix_and_quoted() {
