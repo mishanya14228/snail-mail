@@ -7,6 +7,8 @@ export interface Toast {
   message: string;
   undoToken?: string | null;
   tone?: "default" | "error";
+  /** A second button, e.g. "Show in Finder". */
+  action?: { label: string; run: () => void };
 }
 
 interface MailState {

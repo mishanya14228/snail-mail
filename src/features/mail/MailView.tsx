@@ -13,6 +13,7 @@ import { openComposer, openReply, useComposer } from "./compose";
 import { latestCachedMessage, listedThreads } from "./queries";
 import { ReadingPane } from "./ReadingPane";
 import { ShortcutHelp } from "./ShortcutHelp";
+import { saveConversationEml, saveMessageEml } from "./eml";
 import { useMail } from "./store";
 import { ThreadList } from "./ThreadList";
 import { MailToasts } from "./Toasts";
@@ -134,6 +135,11 @@ function useThreadCommands() {
   const { act } = useMailActions();
   const commands = useMemo<PaletteCommand[]>(() => {
     if (selected === null) return [];
+    const messages = () =>
+      (
+        qc.getQueriesData<ThreadDetail>({ queryKey: ["thread", selected] }).find(([, d]) => d?.messages?.length)?.[1]
+          ?.messages ?? []
+      ).filter((m) => !m.draft);
     const flagged = () =>
       qc.getQueriesData<ThreadDetail>({ queryKey: ["thread", selected] }).find(([, d]) => d?.thread)?.[1]?.thread
         .flagged ?? false;
@@ -173,6 +179,23 @@ function useThreadCommands() {
         title: "Report spam",
         shortcut: "!",
         run: () => act([selected], { kind: "spam" }),
+      },
+      {
+        id: "thread-save-eml",
+        group: "Conversation",
+        title: "Save message as .eml",
+        keywords: ["export", "download", "eml", "source"],
+        run: () => {
+          const list = messages();
+          if (list.length) void saveMessageEml(list[list.length - 1]);
+        },
+      },
+      {
+        id: "thread-save-all-eml",
+        group: "Conversation",
+        title: "Save conversation as .eml",
+        keywords: ["export", "download", "eml", "all messages"],
+        run: () => void saveConversationEml(messages()),
       },
     ];
   }, [selected, act, qc]);

@@ -105,6 +105,12 @@ export const api = {
     openAttachment: (messageId: number, index: number) => call<void>("mail_attachment_open", { messageId, index }),
     saveAttachment: (messageId: number, index: number, path: string) =>
       call<void>("mail_attachment_save", { messageId, index, path }),
+    /** Saves the message's original source (.eml) to `path`. */
+    saveEml: (messageId: number, path: string) => call<void>("mail_save_eml", { messageId, path }),
+    /** Saves each message into `dir` as `<name>.eml`; returns the paths written. */
+    saveEmls: (items: { messageId: number; name: string }[], dir: string) =>
+      call<string[]>("mail_save_emls", { items, dir }),
+    revealInFinder: (path: string) => call<void>("reveal_in_finder", { path }),
     unreadCount: () => call<number>("mail_unread_count"),
   },
 

@@ -43,6 +43,17 @@ export function MailToasts() {
             Undo
           </button>
         )}
+        {toast.action && (
+          <button
+            onClick={() => {
+              dismiss(toast.id);
+              toast.action!.run();
+            }}
+            className="rounded-full px-2.5 py-1 font-semibold text-[#8ab4f8] hover:bg-white/10"
+          >
+            {toast.action.label}
+          </button>
+        )}
         <button
           aria-label="Dismiss"
           onClick={() => dismiss(toast.id)}

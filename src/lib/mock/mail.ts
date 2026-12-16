@@ -872,6 +872,10 @@ export const mailHandlers: Handlers = {
 
   mail_attachment_open: () => undefined,
   mail_attachment_save: () => undefined,
+  mail_save_eml: () => undefined,
+  mail_save_emls: ({ items, dir }) =>
+    (items as { name: string }[]).map((i) => `${String(dir)}/${i.name}.eml`),
+  reveal_in_finder: () => undefined,
 
   mail_unread_count: () => {
     const inboxIds = new Set(folders.filter((x) => x.role === "inbox").map((x) => x.id));
