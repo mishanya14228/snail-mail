@@ -202,6 +202,12 @@ export function GeneralSettings() {
             ]}
           />
         </SettingsRow>
+        <SettingsRow
+          label="Sender logos"
+          description="Shows the logo a company’s own website publishes in place of initials. Snail downloads them in the background during sync, from the sender’s domain only."
+        >
+          <Toggle label="Sender logos" checked={settings.senderLogos} onChange={(v) => set("senderLogos", v)} />
+        </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup title="Calendar">

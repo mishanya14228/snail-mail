@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./ipc";
-import type { Account, AppSettings } from "./types";
+import type { Account, AppSettings, SenderLogo } from "./types";
 
 /** Whether an account is still downloading its older mail. */
 export function isDownloadingMail(a: Account): boolean {
@@ -29,6 +29,22 @@ export function useAccountMap(): Map<string, Account> {
   const map = new Map<string, Account>();
   data?.forEach((a) => map.set(a.id, a));
   return map;
+}
+
+/**
+ * The logo of a sender's domain, when Snail has downloaded one. Cached per domain for the
+ * session; a "logos" change event refreshes it.
+ */
+export function useSenderLogo(email: string): SenderLogo | null {
+  const { data: settings } = useSettings();
+  const domain = email.includes("@") ? email.split("@").pop()!.toLowerCase() : "";
+  const { data } = useQuery({
+    queryKey: ["logo", domain],
+    queryFn: () => api.mail.senderLogo(email),
+    enabled: domain.length > 0 && settings?.senderLogos === true,
+    staleTime: Infinity,
+  });
+  return settings?.senderLogos ? (data ?? null) : null;
 }
 
 export function useSettings() {

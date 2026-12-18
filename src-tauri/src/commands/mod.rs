@@ -56,6 +56,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         mail::mail_save_eml,
         mail::mail_save_emls,
         mail::reveal_in_finder,
+        mail::mail_sender_logo,
         mail::mail_unread_count,
         calendar::cal_calendars,
         calendar::cal_set_visible,

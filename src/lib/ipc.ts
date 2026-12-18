@@ -27,6 +27,7 @@ import type {
   PlatformInfo,
   RsvpResponse,
   SearchScope,
+  SenderLogo,
   ServerGuess,
   ThreadDetail,
   ThreadPage,
@@ -106,6 +107,7 @@ export const api = {
     saveAttachment: (messageId: number, index: number, path: string) =>
       call<void>("mail_attachment_save", { messageId, index, path }),
     /** Saves the message's original source (.eml) to `path`. */
+    senderLogo: (email: string) => call<SenderLogo | null>("mail_sender_logo", { email }),
     saveEml: (messageId: number, path: string) => call<void>("mail_save_eml", { messageId, path }),
     /** Saves each message into `dir` as `<name>.eml`; returns the paths written. */
     saveEmls: (items: { messageId: number; name: string }[], dir: string) =>

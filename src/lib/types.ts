@@ -353,6 +353,15 @@ export interface AppSettings {
   calendarView: string;
   showDeclined: boolean;
   dimPastEvents: boolean;
+  /** Show the logo a sender's domain publishes in place of initials. */
+  senderLogos: boolean;
+}
+
+export interface SenderLogo {
+  /** A data: URL. */
+  dataUrl: string;
+  /** A square that fills the avatar; otherwise an icon shown smaller, on white. */
+  fullBleed: boolean;
 }
 
 export interface SyncStatus {
@@ -367,6 +376,8 @@ export interface ChangeSet {
   folders: boolean;
   calendar: boolean;
   accounts: boolean;
+  /** New sender logos were downloaded. */
+  logos: boolean;
 }
 
 export interface NewMailItem {

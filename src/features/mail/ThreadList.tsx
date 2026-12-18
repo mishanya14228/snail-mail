@@ -41,6 +41,7 @@ import {
 import { clearSenderFilter } from "./navigation";
 import { buildRows, draftRows, NO_FILTER, splitThreads } from "./sections";
 import { useMail } from "./store";
+import { ThreadMenu } from "./ThreadMenu";
 import {
   DRAFT_ROW_HEIGHT,
   DraftRow,
@@ -784,18 +785,20 @@ export function ThreadList() {
                       />
                     </div>
                   ) : (
-                    <div className="pb-0.5 h-full">
-                      <ThreadRow
-                        thread={row.thread}
-                        account={accounts.get(row.thread.accountId)}
-                        showAccount={multiAccount}
-                        selected={row.thread.id === selectedId}
-                        checked={checked.includes(row.thread.id)}
-                        expanded={row.thread.id === expandedId}
-                        onClick={(e) => onRowClick(row.thread, e)}
-                        onAction={(kind) => onRowAction(row.thread, kind)}
-                      />
-                    </div>
+                    <ThreadMenu thread={row.thread} threads={ordered}>
+                      <div className="group/menu pb-0.5 h-full">
+                        <ThreadRow
+                          thread={row.thread}
+                          account={accounts.get(row.thread.accountId)}
+                          showAccount={multiAccount}
+                          selected={row.thread.id === selectedId}
+                          checked={checked.includes(row.thread.id)}
+                          expanded={row.thread.id === expandedId}
+                          onClick={(e) => onRowClick(row.thread, e)}
+                          onAction={(kind) => onRowAction(row.thread, kind)}
+                        />
+                      </div>
+                    </ThreadMenu>
                   )}
                 </div>
               );

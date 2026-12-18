@@ -62,7 +62,7 @@ export const ThreadRow = memo(function ThreadRow({
       }}
       onClick={onClick}
       className={clsx(
-        "group relative mx-2 h-full rounded-[10px] transition-colors",
+        "group relative mx-2 h-full rounded-[10px] transition-colors group-data-[state=open]/menu:ring-2 group-data-[state=open]/menu:ring-accent/40",
         checked ? "bg-selected-strong" : selected ? "bg-selected" : "hover:bg-hover",
       )}
     >

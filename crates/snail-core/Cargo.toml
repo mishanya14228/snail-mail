@@ -32,6 +32,8 @@ sha2 = "0.11"
 base64 = "0.23"
 quick-xml = "0.42"
 keyring-core = "1"
+psl = "2.1.281"
+hickory-resolver = { version = "0.26.4", default-features = false, features = ["tokio", "system-config"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1", features = ["keychain"] }

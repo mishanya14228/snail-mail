@@ -20,22 +20,25 @@ pub struct ChangeSet {
     pub folders: bool,
     pub calendar: bool,
     pub accounts: bool,
+    /// New sender logos were downloaded.
+    pub logos: bool,
 }
 
 impl ChangeSet {
-    pub const MAIL: ChangeSet = ChangeSet { mail: true, folders: true, calendar: false, accounts: false };
-    pub const CALENDAR: ChangeSet = ChangeSet { mail: false, folders: false, calendar: true, accounts: false };
-    pub const ACCOUNTS: ChangeSet = ChangeSet { mail: true, folders: true, calendar: true, accounts: true };
+    pub const MAIL: ChangeSet = ChangeSet { mail: true, folders: true, calendar: false, accounts: false, logos: false };
+    pub const CALENDAR: ChangeSet = ChangeSet { mail: false, folders: false, calendar: true, accounts: false, logos: false };
+    pub const ACCOUNTS: ChangeSet = ChangeSet { mail: true, folders: true, calendar: true, accounts: true, logos: false };
 
     pub fn merge(&mut self, other: ChangeSet) {
         self.mail |= other.mail;
         self.folders |= other.folders;
         self.calendar |= other.calendar;
         self.accounts |= other.accounts;
+        self.logos |= other.logos;
     }
 
     pub fn is_empty(&self) -> bool {
-        !(self.mail || self.folders || self.calendar || self.accounts)
+        !(self.mail || self.folders || self.calendar || self.accounts || self.logos)
     }
 }
 

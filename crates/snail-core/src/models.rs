@@ -637,6 +637,8 @@ pub struct AppSettings {
     pub calendar_view: String,
     pub show_declined: bool,
     pub dim_past_events: bool,
+    /// Show the logo a sender's domain publishes in place of initials.
+    pub sender_logos: bool,
 }
 
 impl Default for AppSettings {
@@ -652,6 +654,7 @@ impl Default for AppSettings {
             calendar_view: "week".into(),
             show_declined: true,
             dim_past_events: true,
+            sender_logos: true,
         }
     }
 }

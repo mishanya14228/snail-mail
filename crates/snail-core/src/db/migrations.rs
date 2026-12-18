@@ -245,6 +245,17 @@ const MIGRATIONS: &[&str] = &[
     INSERT INTO sender_fts(rowid, sender)
         SELECT id, COALESCE(from_name, '') || ' ' || COALESCE(from_email, '') FROM messages;
     "#,
+    // 4: logos published by senders' domains, shown in place of initials.
+    r#"
+    CREATE TABLE sender_logos (
+        domain      TEXT PRIMARY KEY,
+        mime        TEXT,
+        data        BLOB,
+        full_bleed  INTEGER NOT NULL DEFAULT 0,
+        fetched_at  INTEGER NOT NULL,
+        retry_at    INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    "#,
 ];
 
 pub fn run(conn: &mut Connection) -> Result<()> {
