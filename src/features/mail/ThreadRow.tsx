@@ -48,6 +48,7 @@ export const ThreadRow = memo(function ThreadRow({
 }) {
   const unread = thread.unreadCount > 0;
   const lastSender = thread.participants[thread.participants.length - 1];
+  const ring = showAccount && account ? account : null;
 
   return (
     <div
@@ -68,12 +69,13 @@ export const ThreadRow = memo(function ThreadRow({
     >
       <div className="flex h-[60px] items-center gap-3 px-3">
         <div className="relative shrink-0">
+          {/* A border with padding, not an outline, so the ring stays round and even. */}
           <span
-            className="block rounded-full"
-            style={showAccount && account ? { outline: `2px solid ${account.color}`, outlineOffset: 2 } : undefined}
+            className={clsx("block rounded-full", ring && "-m-1 border-2 p-[2px]")}
+            style={ring ? { borderColor: ring.color } : undefined}
             title={showAccount ? account?.email : undefined}
           >
-            <Avatar name={lastSender?.name} email={lastSender?.email ?? "?"} size={30} />
+            <Avatar name={lastSender?.name} email={lastSender?.email ?? "?"} size={30} framed={!!ring} />
           </span>
           {checked && (
             <span className="absolute inset-0 flex items-center justify-center rounded-full bg-accent text-white">

@@ -179,15 +179,28 @@ export function initials(name: string | null | undefined, email: string): string
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-/** The sender's logo when Snail has one for their domain, otherwise initials. */
-export function Avatar({ name, email, size = 32 }: { name: string | null | undefined; email: string; size?: number }) {
+/**
+ * The sender's logo when Snail has one for their domain, otherwise initials. `framed`: the
+ * caller draws a ring around it, so the logo needs no edge of its own.
+ */
+export function Avatar({
+  name,
+  email,
+  size = 32,
+  framed = false,
+}: {
+  name: string | null | undefined;
+  email: string;
+  size?: number;
+  framed?: boolean;
+}) {
   const logo = useSenderLogo(email);
   const [broken, setBroken] = useState<string | null>(null);
   if (logo && broken !== logo.dataUrl) {
     return (
       <span
-        className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white"
-        style={{ width: size, height: size, boxShadow: logo.fullBleed ? undefined : "inset 0 0 0 1px rgb(0 0 0 / 0.1)" }}
+        className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white"
+        style={{ width: size, height: size }}
         aria-hidden
         data-testid="avatar-logo"
       >
@@ -199,6 +212,10 @@ export function Avatar({ name, email, size = 32 }: { name: string | null | undef
           className={logo.fullBleed ? "size-full object-cover" : "object-contain"}
           style={logo.fullBleed ? undefined : { width: size * 0.62, height: size * 0.62 }}
         />
+        {/* A white logo on a white list still needs an edge. */}
+        {!framed && (
+          <span className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.09)]" />
+        )}
       </span>
     );
   }
