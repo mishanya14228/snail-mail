@@ -7,13 +7,47 @@ a Tauri + React interface.
 It is light: with three accounts (two Google, one IMAP) syncing in the background, the app
 process uses about 75 MB of memory (Activity Monitor's Memory column).
 
-![Mail: pinned shelf, unified inbox and an open conversation](docs/screenshots/mail.png)
+![Mail: pinned shelf, unified inbox across two accounts and an open conversation](docs/screenshots/mail.png)
 
 | Calendar | Dark mode |
 |---|---|
-| ![Calendar week view with several Google calendars](docs/screenshots/calendar.png) | ![Mail in dark mode with a conversation unfolded in the list](docs/screenshots/mail-dark.png) |
+| ![Calendar week view with several Google calendars](docs/screenshots/calendar.png) | ![A flight confirmation in dark mode, with sender logos in the list](docs/screenshots/mail-dark.png) |
+
+<img src="docs/screenshots/menu.png" alt="Right-click menu on a conversation, with the folders to move it to listed inline" width="480" align="right">
 
 Screenshots show the built-in mock data (`npm run dev`), not real accounts.
+
+## What it does
+
+**Mail**
+
+- One inbox for every account, with each account's own folders below it; a colored ring on
+  each avatar shows which account a conversation came to.
+- Pin (`D`) keeps a conversation on the shelf at the top; Done (`E`) archives it; Trash (`#`)
+  and Done can be undone from the toast.
+- Right-click a conversation, or a whole selection, for every action in one menu, including
+  Move with the folders listed right there.
+- Sender logos instead of initials for company mail, from the domain's BIMI record or its site
+  icon. Personal addresses (Gmail, iCloud and so on) are never looked up, only the domain is
+  sent, and Settings → General turns it off.
+- Remote images stay blocked until you choose Load images.
+- Search across synced mail, with a search on the server for older mail.
+- Save conversations as `.eml` files.
+
+**Calendar**
+
+- Every calendar of every Google account, each with its own color and visibility toggle.
+- Day, 4 days, week, month and schedule views; create, edit, delete and RSVP to events.
+- Search events by title, with results laid out like the schedule view.
+
+**Everything else**
+
+- Pages: pin web pages next to Mail and Calendar.
+- Notifications for new mail and event reminders, a Dock badge with the unread count, and a
+  menu bar icon. Closing the window keeps Snail syncing; ⌘Q quits.
+- Refreshes when the window comes back to the front, and keeps the inbox current with IMAP IDLE.
+- ⌘K opens the command palette; `?` lists the keyboard shortcuts.
+- Follows the system light or dark appearance.
 
 ## Install
 
