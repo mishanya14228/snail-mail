@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useSenderLogo } from "@/lib/queries";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md";
@@ -178,7 +179,29 @@ export function initials(name: string | null | undefined, email: string): string
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+/** The sender's logo when Snail has one for their domain, otherwise initials. */
 export function Avatar({ name, email, size = 32 }: { name: string | null | undefined; email: string; size?: number }) {
+  const logo = useSenderLogo(email);
+  const [broken, setBroken] = useState<string | null>(null);
+  if (logo && broken !== logo.dataUrl) {
+    return (
+      <span
+        className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white"
+        style={{ width: size, height: size, boxShadow: logo.fullBleed ? undefined : "inset 0 0 0 1px rgb(0 0 0 / 0.1)" }}
+        aria-hidden
+        data-testid="avatar-logo"
+      >
+        <img
+          src={logo.dataUrl}
+          alt=""
+          draggable={false}
+          onError={() => setBroken(logo.dataUrl)}
+          className={logo.fullBleed ? "size-full object-cover" : "object-contain"}
+          style={logo.fullBleed ? undefined : { width: size * 0.62, height: size * 0.62 }}
+        />
+      </span>
+    );
+  }
   return (
     <span
       className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white"

@@ -67,6 +67,8 @@ pub struct Scheduler {
     last_focus_sync: Mutex<Option<Instant>>,
     global_tasks: Mutex<Vec<JoinHandle<()>>>,
     pub(crate) syncing: Mutex<HashSet<String>>,
+    /// Wakes the sender-logo downloader after mail arrives.
+    pub(crate) logo_wake: tokio::sync::Notify,
 }
 
 impl Scheduler {
@@ -87,6 +89,7 @@ impl Core {
             let mut g = self.scheduler.global_tasks.lock().expect("scheduler poisoned");
             g.push(tokio::spawn(watchdog(self.clone())));
             g.push(tokio::spawn(reminder_ticker(self.clone())));
+            g.push(tokio::spawn(crate::logos::run(self.clone())));
         }
         match self.accounts().await {
             Ok(accounts) => {
@@ -390,6 +393,7 @@ async fn run_worker(core: Core, account_id: String, w: Arc<Worker>, mut stop: wa
                 }
                 if req.mail {
                     backfill_due = account.full_sync;
+                    core.scheduler.logo_wake.notify_one();
                 }
                 let status = if account.status == AccountStatus::NeedsAuth { AccountStatus::NeedsAuth } else { AccountStatus::Ok };
                 core.emit_status(&account_id, status, None, false);

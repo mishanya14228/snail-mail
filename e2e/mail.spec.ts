@@ -215,7 +215,10 @@ test("account groups in the sidebar start collapsed and remember being opened", 
   // The choice outlives the sidebar being rebuilt, here by a reload.
   await page.reload();
   await expect(page.getByRole("button", { name: "alex@northwind.dev" })).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("button", { name: "alex.morgan@fastmail.example" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "alex.morgan@fastmail.example" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
 });
 
 test("loading images keeps the message at its height while slow images arrive", async ({ page }) => {
@@ -261,4 +264,43 @@ test("saves a message or the whole conversation as .eml", async ({ page }) => {
   await expect(page.getByTestId("thread-subject")).toHaveText("Dinner Saturday?");
   await page.getByRole("button", { name: "Save conversation as .eml (3 files)" }).click();
   await expect(toast).toContainText("Saved 3 messages to “Downloads”");
+});
+
+test("right-click opens Snail's menu with the folders inline", async ({ page }) => {
+  const weekly = row(page, "The Weekly Byte #142");
+  // The sender's domain has a logo, so it replaces the initials.
+  await expect(weekly.getByTestId("avatar-logo")).toBeVisible();
+
+  await weekly.click({ button: "right" });
+  const menu = page.getByTestId("thread-menu");
+  await expect(menu).toBeVisible();
+  for (const item of ["Done", "Pin", "Trash", "Mark as read", "Save as .eml…", "Reply", "Reply all", "Forward"])
+    await expect(menu.getByRole("menuitem", { name: item, exact: false }).first()).toBeVisible();
+  // Only this account's folders, and not the Inbox it is already in.
+  const folders = menu.getByTestId("thread-menu-folders");
+  await expect(folders.getByRole("menuitem", { name: "Travel" })).toBeVisible();
+  await expect(folders.getByRole("menuitem", { name: "Clients" })).toHaveCount(0);
+  await expect(folders.getByRole("menuitem", { name: "Inbox" })).toHaveCount(0);
+
+  await folders.getByRole("menuitem", { name: "Travel" }).click();
+  await expect(menu).toBeHidden();
+  await expect(row(page, "The Weekly Byte #142")).toHaveCount(0);
+  await expect(page.getByTestId("toast")).toBeVisible();
+});
+
+test("the menu acts on the whole selection when right-clicked inside it", async ({ page }) => {
+  await row(page, "Design review: new event editor").click();
+  await row(page, "Calendar sync drops events").click({ modifiers: ["Meta"] });
+  await expect(page.getByTestId("bulk-bar")).toContainText("2 selected");
+
+  await row(page, "Calendar sync drops events").click({ button: "right" });
+  const menu = page.getByTestId("thread-menu");
+  await expect(menu).toContainText("2 conversations");
+  await expect(menu.getByRole("menuitem", { name: "Save 2 as .eml…" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Reply" })).toHaveCount(0);
+
+  await menu.getByRole("menuitem", { name: /^Pin\b/ }).click();
+  const shelf = page.getByTestId("pinned-shelf");
+  await expect(shelf).toContainText("Design review: new event editor");
+  await expect(shelf).toContainText("Calendar sync drops events");
 });

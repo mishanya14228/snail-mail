@@ -24,6 +24,7 @@ export function invalidateFor(qc: QueryClient, event: CoreEvent) {
       qc.invalidateQueries({ queryKey: ["thread"] });
       qc.invalidateQueries({ queryKey: ["unread"] });
     }
+    if (c.logos) qc.invalidateQueries({ queryKey: ["logo"] });
     if (c.calendar) {
       qc.invalidateQueries({ queryKey: ["calendars"] });
       qc.invalidateQueries({ queryKey: ["events"] });

@@ -55,6 +55,7 @@ let settings: AppSettings = {
   calendarView: "week",
   showDeclined: true,
   dimPastEvents: true,
+  senderLogos: true,
 };
 
 let googleClient: GoogleClientInfo | null = null;

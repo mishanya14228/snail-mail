@@ -103,6 +103,15 @@ pub async fn mail_draft_delete(state: State<'_, AppState>, id: String) -> CmdRes
     state.core.delete_draft(&id).await
 }
 
+/// The logo cached for a sender's domain, if any (downloads happen in the background).
+#[tauri::command]
+pub async fn mail_sender_logo(
+    state: State<'_, AppState>,
+    email: String,
+) -> CmdResult<Option<snail_core::logos::SenderLogo>> {
+    state.core.sender_logo(&email).await
+}
+
 /// Saves a message's original source to a path the user picked in the save dialog.
 #[tauri::command]
 pub async fn mail_save_eml(state: State<'_, AppState>, message_id: i64, path: String) -> CmdResult<()> {

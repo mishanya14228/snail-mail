@@ -38,6 +38,8 @@ impl Core {
             .await?;
         // A new poll interval applies from the next wake-up.
         self.wake_all_workers();
+        // Logos switched on start downloading now.
+        self.scheduler.logo_wake.notify_one();
         Ok(())
     }
 }
