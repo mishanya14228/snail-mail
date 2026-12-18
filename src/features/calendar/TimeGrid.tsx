@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { addDays, isSameDay, isToday } from "date-fns";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -7,6 +7,7 @@ import { dateKey, formatHourLabel, formatTimeShort, minutesOfDay, setMinutesOfDa
 import { fitRow, layoutDay, layoutRow, MINUTES_PER_DAY } from "./layout";
 import type { CalEvent } from "./model";
 import { RowBar, TimedBlock } from "./EventBits";
+import { useNow } from "./countdown";
 import { consumeDismiss, useCal, type AnchorRect } from "./store";
 
 export const HOUR_PX = 48;
@@ -18,15 +19,6 @@ const SNAP = 15;
 const USABLE = 0.92;
 
 const weekdayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-
-function useNow(intervalMs = 30_000) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(new Date()), intervalMs);
-    return () => window.clearInterval(t);
-  }, [intervalMs]);
-  return now;
-}
 
 function offsetLabel(): string {
   try {
