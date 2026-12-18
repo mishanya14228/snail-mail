@@ -71,7 +71,7 @@ export const ThreadRow = memo(function ThreadRow({
         <div className="relative shrink-0">
           {/* A border with padding, not an outline, so the ring stays round and even. */}
           <span
-            className={clsx("block rounded-full", ring && "-m-1 border-2 p-[2px]")}
+            className={clsx("flex rounded-full", ring && "-m-1 border-2 p-[2px]")}
             style={ring ? { borderColor: ring.color } : undefined}
             title={showAccount ? account?.email : undefined}
           >
