@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import clsx from "clsx";
 import { addDays, isToday } from "date-fns";
 import { MapPin, Video } from "lucide-react";
 import { Button, Spinner } from "@/components/ui";
 import { dateKey, formatTimeShort } from "./dates";
+import { dayAheadText, eventBadges, nowLineIndex, useNow, type Badge } from "./countdown";
 import type { CalEvent } from "./model";
 import { ColorDot, openFromElement, TypeIcon } from "./EventBits";
 import { useCal } from "./store";
@@ -37,6 +38,7 @@ export function ScheduleView({
   const scheduleDays = useCal((s) => s.scheduleDays);
   const setScheduleDays = useCal((s) => s.setScheduleDays);
   const sentinel = useRef<HTMLDivElement>(null);
+  const now = useNow();
 
   const groups = useMemo(
     () =>
@@ -49,6 +51,7 @@ export function ScheduleView({
         .filter((g) => g.items.length > 0 || isToday(g.day)),
     [days, events],
   );
+  const badges = useMemo(() => eventBadges(events, now.getTime()), [events, now]);
 
   // Load further days when the end of the list scrolls into view.
   useEffect(() => {
@@ -69,7 +72,7 @@ export function ScheduleView({
           <div className="py-16 text-center text-[13px] text-muted">No upcoming events in visible calendars.</div>
         )}
         {groups.map(({ day, items }) => (
-          <ScheduleDay key={dateKey(day)} day={day} items={items} dimPast={dimPast} />
+          <ScheduleDay key={dateKey(day)} day={day} items={items} dimPast={dimPast} now={now} badges={badges} />
         ))}
         <div ref={sentinel} className="flex justify-center py-4">
           {loading ? (
@@ -93,16 +96,23 @@ export function ScheduleDay({
   items,
   dimPast,
   highlight,
+  now: clock,
+  badges,
 }: {
   day: Date;
   items: CalEvent[];
   dimPast: boolean;
   /** Text to mark in each title (search results). */
   highlight?: string;
+  /** Given, the day shows how far away it is, and today shows the now line. */
+  now?: Date;
+  badges?: Map<string, Badge>;
 }) {
   const today = isToday(day);
-  const now = Date.now();
+  const now = clock?.getTime() ?? Date.now();
   const otherYear = day.getFullYear() !== new Date().getFullYear();
+  const ahead = clock ? dayAheadText(day, clock) : null;
+  const lineAt = clock && today ? nowLineIndex(items, now) : null;
   return (
     <div className="flex border-b border-line py-2 last:border-b-0" data-testid={`schedule-day-${dateKey(day)}`}>
       <div className="flex w-[120px] shrink-0 items-start gap-2 pt-1">
@@ -117,15 +127,22 @@ export function ScheduleDay({
         <span className={clsx("pt-[7px] text-[11px] font-medium uppercase leading-tight", today ? "text-accent" : "text-muted")}>
           {monthWeekdayFmt.format(day)}
           {otherYear && <span className="block">{yearFmt.format(day)}</span>}
+          {ahead && (
+            <span className="mt-[3px] block text-[12px] normal-case text-fg/80" data-testid="day-ahead">
+              {ahead}
+            </span>
+          )}
         </span>
       </div>
       <div className="min-w-0 flex-1">
         {items.length === 0 && <div className="py-2 text-[13px] text-muted">Nothing planned for today</div>}
-        {items.map((e) => {
+        {items.map((e, i) => {
           const past = dimPast && e.end.getTime() <= now;
+          const badge = badges?.get(e.key);
           return (
+            <Fragment key={e.key}>
+              {lineAt === i && clock && <NowLine now={clock} />}
             <button
-              key={e.key}
               type="button"
               data-event-key={e.key}
               onClick={(ev) => openFromElement(e, ev.currentTarget)}
@@ -148,13 +165,42 @@ export function ScheduleDay({
                   </span>
                 )}
                 {e.ev.conferenceUrl && <Video className="size-3.5 shrink-0 text-muted" aria-label="Video call" />}
+                {badge && <EventBadge badge={badge} />}
               </span>
               {e.cal && <span className="hidden max-w-[160px] shrink-0 truncate text-[12px] text-faint lg:inline">{e.cal.name}</span>}
             </button>
+            </Fragment>
           );
         })}
+        {lineAt === items.length && clock && <NowLine now={clock} />}
       </div>
     </div>
+  );
+}
+
+/** The red line between today's past and coming events, with the time. */
+function NowLine({ now }: { now: Date }) {
+  return (
+    <div className="flex h-3.5 items-center gap-2 px-2" data-testid="now-line" aria-label={`Now, ${formatTimeShort(now)}`}>
+      <span className="-ml-[4px] size-[9px] shrink-0 rounded-full bg-now" />
+      <span className="h-[2px] flex-1 bg-now" />
+      <span className="text-[11px] font-semibold text-danger">{formatTimeShort(now)}</span>
+    </div>
+  );
+}
+
+function EventBadge({ badge }: { badge: Badge }) {
+  return (
+    <span
+      data-testid="event-badge"
+      className={clsx(
+        "inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold no-underline",
+        badge.kind === "now" ? "bg-danger/10 text-danger" : "bg-accent-soft text-accent",
+      )}
+    >
+      <span className={clsx("size-1.5 rounded-full", badge.kind === "now" ? "bg-danger" : "bg-accent")} />
+      {badge.text}
+    </span>
   );
 }
 
