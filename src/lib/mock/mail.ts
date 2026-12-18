@@ -59,7 +59,7 @@ const MOCK_LOGOS: Record<string, { dataUrl: string; fullBleed: boolean }> = {
   "harborbank.example": mockLogo("#1b2a4a", "M13.2 4 6.5 13.2h4.8L10.6 20l6.9-9.2h-4.8z", true),
   "skyway-air.example": mockLogo("#0b72e7", "M4 13.5 20 6l-5.5 14-2.2-5.3z", true),
   "staywell.example": mockLogo("#e8590c", "M12 5 5 11v8h5v-5h4v5h5v-8z", true),
-  "parcelco.example": mockLogo("#0f766e", "M12 4 4.5 8 12 12l7.5-4zM4.5 11.2 12 15.2l7.5-4v2.6L12 17.8l-7.5-4z", true),
+  "parcelco.example": mockLogo("#0f766e", "M12 4 4.5 8 12 12l7.5-4zM4.5 11.2 12 15.2l7.5-4v2.6L12 17.8l-7.5-4z", false),
   "weeklybyte.news": mockLogo("#7c3aed", "M7 6h4v12H7zm6 0h4v12h-4z", true),
 };
 

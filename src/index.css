@@ -123,6 +123,13 @@ button {
   outline-offset: 1px;
 }
 
+/* Menu items show focus with their highlight; a ring would also be clipped by scrolling lists. */
+[role="menuitem"]:focus-visible,
+[role="menuitemcheckbox"]:focus-visible,
+[role="menuitemradio"]:focus-visible {
+  outline: none;
+}
+
 /* Thin, unobtrusive scrollbars. */
 ::-webkit-scrollbar {
   width: 10px;
