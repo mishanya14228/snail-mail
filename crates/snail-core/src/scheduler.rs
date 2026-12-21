@@ -18,7 +18,7 @@ use crate::models::{AccountKind, AccountStatus, SyncStatus};
 /// Focus refreshes closer together than this are skipped.
 const FOCUS_DEBOUNCE: Duration = Duration::from_secs(20);
 /// The folder list is refreshed this often.
-const FOLDER_LIST_EVERY: Duration = Duration::from_secs(6 * 3600);
+const FOLDER_LIST_EVERY: Duration = Duration::from_secs(30 * 60);
 const WATCHDOG_EVERY: Duration = Duration::from_secs(10);
 const REMINDER_EVERY: Duration = Duration::from_secs(15);
 /// The background download of all mail works in slices this long, then checks for other work.
@@ -154,12 +154,14 @@ impl Core {
         self.sync_all_now();
     }
 
-    /// "Sync now" from the tray or the UI.
+    /// "Sync now" from the tray or the UI. Also re-reads the folder list, so folders created,
+    /// renamed or deleted elsewhere (a Gmail label renamed on the web) show up right away.
     pub fn sync_all_now(&self) {
         for w in self.scheduler.all() {
             w.request(|r| {
                 r.mail = true;
                 r.calendar = true;
+                r.list_folders = true;
             });
         }
     }
