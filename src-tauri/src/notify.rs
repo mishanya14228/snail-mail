@@ -28,6 +28,8 @@ pub enum OpenTarget {
     Event { calendar_id: String, event_id: String, start: String },
     #[serde(rename_all = "camelCase")]
     Test { id: i32 },
+    /// An app is waiting for an MCP approval; the prompt is already in the window.
+    Mcp,
 }
 
 pub struct NotificationRouter {
@@ -134,6 +136,10 @@ impl NotificationRouter {
             },
             sound,
         );
+    }
+
+    pub fn mcp_ask(&self, title: &str, body: &str, target: OpenTarget) {
+        self.show(title, body, target, "default");
     }
 
     pub fn test(&self, sound: &str) -> i32 {

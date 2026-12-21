@@ -3,7 +3,7 @@ import type { Mailbox } from "./types";
 
 export type Mode = "mail" | "calendar" | "pages" | "settings";
 export type MainMode = Exclude<Mode, "settings">;
-export type SettingsTab = "accounts" | "general" | "diagnostics";
+export type SettingsTab = "accounts" | "general" | "mcp" | "diagnostics";
 export type CalendarView = "day" | "4day" | "week" | "month" | "schedule";
 
 interface UiState {

@@ -22,6 +22,12 @@ import type {
   KeychainCheck,
   MailAction,
   Mailbox,
+  McpActivity,
+  McpAsk,
+  McpDecision,
+  McpSettings,
+  McpStatus,
+  McpTool,
   MessageBody,
   OutgoingMessage,
   PlatformInfo,
@@ -144,6 +150,19 @@ export const api = {
     back: (id: string) => call<void>("page_back", { id }),
     openInBrowser: (id: string, url: string) => call<void>("page_open_in_browser", { id, url }),
     close: (id: string) => call<void>("page_close", { id }),
+  },
+
+  mcp: {
+    tools: () => call<McpTool[]>("mcp_tools"),
+    settings: () => call<McpSettings>("mcp_settings_get"),
+    /** Saves and applies: starts or stops the server. */
+    saveSettings: (settings: McpSettings) => call<McpSettings>("mcp_settings_set", { settings }),
+    status: () => call<McpStatus>("mcp_status"),
+    activity: () => call<McpActivity[]>("mcp_activity"),
+    clearActivity: () => call<void>("mcp_activity_clear"),
+    /** Requests waiting for the user's answer. */
+    asks: () => call<McpAsk[]>("mcp_asks"),
+    answer: (id: string, decision: McpDecision) => call<boolean>("mcp_answer", { id, decision }),
   },
 
   app: {

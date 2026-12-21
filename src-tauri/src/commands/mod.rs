@@ -4,6 +4,7 @@ mod accounts;
 mod app;
 mod calendar;
 mod mail;
+mod mcp;
 mod pages;
 mod platform;
 
@@ -72,5 +73,13 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         app::sync_now,
         app::settings_get,
         app::settings_set,
+        mcp::mcp_tools,
+        mcp::mcp_settings_get,
+        mcp::mcp_settings_set,
+        mcp::mcp_status,
+        mcp::mcp_activity,
+        mcp::mcp_activity_clear,
+        mcp::mcp_asks,
+        mcp::mcp_answer,
     ]
 }

@@ -12,6 +12,7 @@ import { CommandPalette } from "@/features/command/CommandPalette";
 import { PagesSidebar } from "@/features/pages/PagesSidebar";
 import { PagesView } from "@/features/pages/PagesView";
 import { AddPageDialog } from "@/features/pages/AddPageDialog";
+import { McpAskDialog } from "@/features/mcp/McpAskDialog";
 import { usePageEvents } from "@/features/pages/store";
 import { openCalendarEvent } from "@/features/calendar/navigation";
 import { openMailThread, openUnifiedInbox } from "@/features/mail/navigation";
@@ -32,6 +33,9 @@ function openTarget(target: OpenTarget) {
       break;
     case "test":
       useUi.getState().openSettings("diagnostics");
+      break;
+    case "mcp":
+      // The approval prompt is already showing in the window.
       break;
   }
 }
@@ -94,6 +98,7 @@ export default function App() {
       </main>
       <CommandPalette />
       <AddPageDialog />
+      <McpAskDialog />
     </div>
   );
 }

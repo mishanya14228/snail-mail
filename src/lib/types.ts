@@ -414,7 +414,8 @@ export type OpenTarget =
   | { kind: "thread"; accountId: string; threadId: number }
   | { kind: "inbox" }
   | { kind: "event"; calendarId: string; eventId: string; start: string }
-  | { kind: "test"; id: number };
+  | { kind: "test"; id: number }
+  | { kind: "mcp" };
 
 export interface PlatformInfo {
   version: string;
@@ -435,3 +436,65 @@ export interface CoreError {
   kind: string;
   message: string;
 }
+
+// ---------------------------------------------------------------------------------------------
+// MCP server
+
+export type McpLevel = "off" | "ask" | "allow";
+
+export interface McpTool {
+  id: string;
+  group: string;
+  name: string;
+  description: string;
+  defaultLevel: McpLevel;
+}
+
+export interface McpSettings {
+  enabled: boolean;
+  /** Account ids apps must not see. */
+  hiddenAccounts: string[];
+  levels: Record<string, McpLevel>;
+}
+
+export interface McpClient {
+  id: number;
+  name: string;
+  version: string | null;
+  connectedAt: number;
+  lastCallAt: number | null;
+}
+
+export interface McpStatus {
+  running: boolean;
+  error: string | null;
+  socketPath: string;
+  clients: McpClient[];
+  /** What an MCP client runs to connect: the app's binary and its arguments. */
+  command: string;
+  args: string[];
+}
+
+export type McpResult = "allowed" | "askedAllowed" | "denied" | "blocked" | "failed";
+
+export interface McpActivity {
+  id: number;
+  at: number;
+  client: string;
+  tool: string;
+  summary: string;
+  result: McpResult;
+}
+
+export interface McpAsk {
+  id: string;
+  client: string;
+  tool: string;
+  toolName: string;
+  title: string;
+  account: string | null;
+  fields: { label: string; value: string }[];
+  preview: string | null;
+}
+
+export type McpDecision = "allow" | "always" | "deny";
