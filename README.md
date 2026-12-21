@@ -43,6 +43,9 @@ Screenshots show the built-in mock data (`npm run dev`), not real accounts.
 **Everything else**
 
 - Pages: pin web pages next to Mail and Calendar.
+- A built-in MCP server (Settings → MCP, off by default) lets Claude Code, Claude Desktop and
+  other MCP clients read your mail and calendar. Each tool is Off, Ask or Allow; Ask shows a
+  prompt in Snail, and accounts can be hidden from it.
 - Notifications for new mail and event reminders, a Dock badge with the unread count, and a
   menu bar icon. Closing the window keeps Snail syncing; ⌘Q quits.
 - Refreshes when the window comes back to the front, and keeps the inbox current with IMAP IDLE.

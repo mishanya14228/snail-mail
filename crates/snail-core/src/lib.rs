@@ -8,6 +8,7 @@ pub mod error;
 pub mod events;
 pub mod logos;
 pub mod mail;
+pub mod mcp;
 pub mod models;
 pub mod net;
 pub mod oauth;

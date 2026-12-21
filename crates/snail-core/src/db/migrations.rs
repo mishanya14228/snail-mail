@@ -256,6 +256,18 @@ const MIGRATIONS: &[&str] = &[
         retry_at    INTEGER NOT NULL
     ) WITHOUT ROWID;
     "#,
+    // 5: calls AI apps made through the MCP server, kept for a week.
+    r#"
+    CREATE TABLE mcp_activity (
+        id       INTEGER PRIMARY KEY,
+        at       INTEGER NOT NULL,
+        client   TEXT NOT NULL,
+        tool     TEXT NOT NULL,
+        summary  TEXT NOT NULL,
+        result   TEXT NOT NULL
+    );
+    CREATE INDEX mcp_activity_at ON mcp_activity(at);
+    "#,
 ];
 
 pub fn run(conn: &mut Connection) -> Result<()> {

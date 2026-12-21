@@ -2,6 +2,7 @@
 
 mod commands;
 mod macos;
+mod mcp;
 mod notify;
 mod tray;
 mod window;
@@ -24,6 +25,13 @@ pub struct AppState {
     pub notifications: notify::NotificationRouter,
     pub data_dir: PathBuf,
     pub secret_store: SecretStoreKind,
+    pub mcp: snail_core::mcp::McpServer,
+    pub asks: Arc<mcp::Asks>,
+}
+
+/// Entry point of `snail mcp`; see [`mcp::bridge`].
+pub fn mcp_bridge(args: Vec<std::ffi::OsString>) -> i32 {
+    mcp::bridge(args)
 }
 
 pub fn run() {
@@ -61,6 +69,7 @@ pub fn run() {
         RunEvent::Reopen { .. } => window::show_main(app),
         RunEvent::Exit => {
             if let Some(state) = app.try_state::<AppState>() {
+                state.mcp.remove_socket();
                 state.core.shutdown();
             }
         }
@@ -92,7 +101,13 @@ fn setup(app: &mut tauri::App) -> anyhow::Result<()> {
     let config = CoreConfig::new(data_dir.clone(), secret_store);
     let core = tauri::async_runtime::block_on(async move { Core::open(config, sink) })?;
 
-    app.manage(AppState { core: core.clone(), notifications, data_dir, secret_store });
+    let asks = Arc::new(mcp::Asks::default());
+    let mcp_server = snail_core::mcp::McpServer::new(
+        core.clone(),
+        core.paths.mcp_socket(),
+        mcp::approver(handle.clone(), Arc::clone(&asks)),
+    );
+    app.manage(AppState { core: core.clone(), notifications, data_dir, secret_store, mcp: mcp_server.clone(), asks });
 
     window::create_main(&handle)?;
     tray::create(&handle)?;
@@ -102,6 +117,10 @@ fn setup(app: &mut tauri::App) -> anyhow::Result<()> {
     // Start background sync once the window exists.
     tauri::async_runtime::spawn(async move {
         core.start().await;
+    });
+    // Listens only if the user turned the MCP server on.
+    tauri::async_runtime::spawn(async move {
+        let _ = mcp_server.apply().await;
     });
     Ok(())
 }

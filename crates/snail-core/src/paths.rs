@@ -42,6 +42,11 @@ impl DataPaths {
         self.raw_root().join(account_id)
     }
 
+    /// Unix socket the MCP server listens on while it is turned on.
+    pub fn mcp_socket(&self) -> PathBuf {
+        self.root.join("mcp.sock")
+    }
+
     /// Attachments the user opened are written here before handing them to the system.
     pub fn attachments_dir(&self) -> PathBuf {
         self.root.join("attachments")
