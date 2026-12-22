@@ -213,3 +213,21 @@ test("the schedule renders only the days in view", async ({ page }) => {
   await page.getByRole("button", { name: "Today" }).click();
   await expect.poll(async () => (await today.boundingBox())!.y - (await list.boundingBox())!.y).toBeLessThan(40);
 });
+
+test("scrolling up goes past a year, then stops at a year with no events", async ({ page }) => {
+  await openCalendar(page);
+  await page.keyboard.press("a");
+  const list = page.getByTestId("schedule-view");
+  const top = page.getByTestId("schedule-top");
+  await expect(list).toBeVisible();
+  for (let i = 0; i < 60 && !(await top.getByRole("button", { name: "Load earlier" }).isVisible()); i++) {
+    await list.evaluate((el) => (el.scrollTop = 0));
+    await page.waitForTimeout(100);
+  }
+  await expect(top).toContainText("No events before");
+  // The mock's holidays go back further than a year.
+  const earliest = await page.locator("[data-day]").first().getAttribute("data-day");
+  const yearAgo = new Date();
+  yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+  expect(new Date(earliest!).getTime()).toBeLessThan(yearAgo.getTime());
+});
