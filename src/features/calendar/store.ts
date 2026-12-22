@@ -60,9 +60,15 @@ interface CalendarUiState {
   search: string | null;
   setSearch: (q: string | null) => void;
 
-  /** Days loaded by the schedule view. */
+  /** Days loaded by the schedule view, from its date forward. */
   scheduleDays: number;
   setScheduleDays: (n: number) => void;
+  /** Days loaded by the schedule view before its date, as you scroll up. */
+  scheduleBack: number;
+  setScheduleBack: (n: number) => void;
+  /** Bumped by Today, so the schedule scrolls back to its date even when it did not change. */
+  scheduleJump: number;
+  jumpSchedule: () => void;
 
   toast: { text: string; id: number } | null;
   showToast: (text: string) => void;
@@ -94,6 +100,10 @@ export const useCal = create<CalendarUiState>((set) => ({
 
   scheduleDays: 60,
   setScheduleDays: (scheduleDays) => set({ scheduleDays }),
+  scheduleBack: 0,
+  setScheduleBack: (scheduleBack) => set({ scheduleBack }),
+  scheduleJump: 0,
+  jumpSchedule: () => set((s) => ({ scheduleJump: s.scheduleJump + 1 })),
 
   toast: null,
   showToast: (text) => set({ toast: { text, id: ++toastId } }),

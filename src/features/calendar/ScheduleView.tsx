@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import clsx from "clsx";
 import { addDays, isToday } from "date-fns";
 import { MapPin, Video } from "lucide-react";
@@ -23,13 +23,22 @@ function timeText(e: CalEvent, day: Date): string {
   return "All day";
 }
 
-/** Upcoming events grouped by day, from the anchor date forward. */
+/** Days loaded per step when scrolling up, and how far back the schedule goes. */
+const BACK_STEP = 30;
+const BACK_MAX = 365;
+
+/**
+ * Events grouped by day, from the anchor date forward. Scrolling up loads earlier days; the
+ * list keeps its place while they are added above (WebKit has no CSS scroll anchoring).
+ */
 export function ScheduleView({
+  anchor,
   days,
   events,
   dimPast,
   loading,
 }: {
+  anchor: Date;
   days: Date[];
   events: CalEvent[];
   dimPast: boolean;
@@ -37,8 +46,16 @@ export function ScheduleView({
 }) {
   const scheduleDays = useCal((s) => s.scheduleDays);
   const setScheduleDays = useCal((s) => s.setScheduleDays);
+  const scheduleBack = useCal((s) => s.scheduleBack);
+  const setScheduleBack = useCal((s) => s.setScheduleBack);
+  const jump = useCal((s) => s.scheduleJump);
+  const scroller = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  /** The day kept in place across renders, and its distance from the top of the view. */
+  const pin = useRef<{ key: string; offset: number } | null>(null);
   const now = useNow();
+  const anchorKey = dateKey(anchor);
 
   const groups = useMemo(
     () =>
@@ -53,21 +70,97 @@ export function ScheduleView({
   );
   const badges = useMemo(() => eventBadges(events, now.getTime()), [events, now]);
 
-  // Load further days when the end of the list scrolls into view.
+  // Another date (Today, the mini calendar): start again from it, with nothing loaded above.
+  const shownAnchor = useRef(anchorKey);
   useEffect(() => {
-    const el = sentinel.current;
-    if (!el) return;
-    const io = new IntersectionObserver((entries) => {
-      // Auto-load up to a year ahead; beyond that the button stays for explicit loading.
-      if (entries.some((x) => x.isIntersecting) && !loading && scheduleDays < 365) setScheduleDays(scheduleDays + 60);
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [scheduleDays, setScheduleDays, loading]);
+    if (shownAnchor.current === anchorKey) return;
+    shownAnchor.current = anchorKey;
+    pin.current = null;
+    setScheduleBack(0);
+  }, [anchorKey, setScheduleBack]);
 
+  // Today while already on today: scroll back to it, keeping the earlier days loaded.
+  const shownJump = useRef(jump);
+  useEffect(() => {
+    if (shownJump.current === jump) return;
+    shownJump.current = jump;
+    const first = groups.find((g) => dateKey(g.day) >= anchorKey);
+    const el = first && dayEl(dateKey(first.day));
+    if (!el || !scroller.current) return;
+    pin.current = { key: dateKey(first.day), offset: 0 };
+    scroller.current.scrollTop += offsetOf(el);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump]);
+
+  const dayEl = (key: string) => scroller.current?.querySelector<HTMLElement>(`[data-testid="schedule-day-${key}"]`);
+  const offsetOf = (el: HTMLElement) =>
+    el.getBoundingClientRect().top - scroller.current!.getBoundingClientRect().top;
+
+  // After every render, put the pinned day back where it was. At first that is the anchor
+  // date (or the first day after it with events) at the top.
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    if (!pin.current) {
+      const first = groups.find((g) => dateKey(g.day) >= anchorKey);
+      if (!first) return;
+      pin.current = { key: dateKey(first.day), offset: 0 };
+    }
+    const el = dayEl(pin.current.key);
+    if (!el) return;
+    const delta = offsetOf(el) - pin.current.offset;
+    if (Math.abs(delta) >= 1) box.scrollTop += delta;
+  });
+
+  // Scrolling moves the pin to the first day in view.
+  const onScroll = () => {
+    const box = scroller.current;
+    if (!box) return;
+    for (const g of groups) {
+      const el = dayEl(dateKey(g.day));
+      if (!el) continue;
+      const offset = offsetOf(el);
+      if (offset + el.offsetHeight > 0) {
+        pin.current = { key: dateKey(g.day), offset };
+        return;
+      }
+    }
+  };
+
+  // Load earlier days when the top comes near, and further days when the end scrolls into view.
+  useEffect(() => {
+    const root = scroller.current;
+    const head = top.current;
+    const tail = sentinel.current;
+    if (!root || !head || !tail) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (loading) return;
+        for (const x of entries) {
+          if (!x.isIntersecting) continue;
+          if (x.target === head && scheduleBack < BACK_MAX) setScheduleBack(Math.min(BACK_MAX, scheduleBack + BACK_STEP));
+          // Auto-load up to a year ahead; beyond that the button stays for explicit loading.
+          if (x.target === tail && scheduleDays < 365) setScheduleDays(scheduleDays + 60);
+        }
+      },
+      { root, rootMargin: "600px 0px" },
+    );
+    io.observe(head);
+    io.observe(tail);
+    return () => io.disconnect();
+  }, [scheduleDays, setScheduleDays, scheduleBack, setScheduleBack, loading]);
+
+  const reachedStart = scheduleBack >= BACK_MAX;
   return (
-    <div className="h-full overflow-y-auto" data-testid="schedule-view">
+    <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto" data-testid="schedule-view">
       <div className="mx-auto max-w-4xl px-4 py-2">
+        <div ref={top} className="flex h-10 items-center justify-center text-[12px] text-muted" data-testid="schedule-top">
+          {reachedStart ? (
+            `Showing events from ${days[0]?.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
+          ) : loading ? (
+            <Spinner className="size-4" />
+          ) : null}
+        </div>
         {groups.length === 0 && !loading && (
           <div className="py-16 text-center text-[13px] text-muted">No upcoming events in visible calendars.</div>
         )}

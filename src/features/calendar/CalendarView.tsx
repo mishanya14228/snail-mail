@@ -53,6 +53,7 @@ function useNavigation() {
       today: () => {
         closeTransient();
         useCal.getState().setMiniMonth(null);
+        useCal.getState().jumpSchedule();
         setDate(todayKey());
       },
       step: (dir: 1 | -1) => {
@@ -112,6 +113,7 @@ export function CalendarView() {
   const weekStart = (settings.data?.weekStart ?? 1) as WeekStart;
   const dimPast = settings.data?.dimPastEvents ?? true;
   const scheduleDays = useCal((s) => s.scheduleDays);
+  const scheduleBack = useCal((s) => s.scheduleBack);
   const editorOpen = useCal((s) => !!s.editor);
   const nav = useNavigation();
   const refresh = useRefresh();
@@ -130,8 +132,8 @@ export function CalendarView() {
 
   const anchor = useMemo(() => parseDateKey(calendarDate), [calendarDate]);
   const range = useMemo(
-    () => rangeFor(view, anchor, weekStart, scheduleDays),
-    [view, anchor, weekStart, scheduleDays],
+    () => rangeFor(view, anchor, weekStart, scheduleDays, scheduleBack),
+    [view, anchor, weekStart, scheduleDays, scheduleBack],
   );
   const { events: rangeEvents, isLoading, isFetching } = useVisibleEvents(range.start, range.end);
   const searching = useCal((s) => s.search !== null);
@@ -270,7 +272,7 @@ export function CalendarView() {
               <TimeGrid days={range.days} events={events} dimPast={dimPast} />
             )}
             {view === "month" && weeks.length > 0 && <MonthGrid anchor={anchor} weeks={weeks} events={events} dimPast={dimPast} />}
-            {view === "schedule" && <ScheduleView days={range.days} events={events} dimPast={dimPast} loading={isFetching} />}
+            {view === "schedule" && <ScheduleView anchor={anchor} days={range.days} events={events} dimPast={dimPast} loading={isFetching} />}
           </>
         )}
       </div>
