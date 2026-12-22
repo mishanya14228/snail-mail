@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import clsx from "clsx";
-import { addDays, isToday, startOfDay } from "date-fns";
+import { addDays, differenceInCalendarDays, isToday, startOfDay } from "date-fns";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { MapPin, Video } from "lucide-react";
 import { Button, Spinner } from "@/components/ui";
@@ -24,9 +24,13 @@ function timeText(e: CalEvent, day: Date): string {
   return "All day";
 }
 
-/** Days loaded per step when scrolling up, and how far back the schedule goes. */
+/** Days loaded per step when scrolling up. */
 const BACK_STEP = 30;
-const BACK_MAX = 365;
+/**
+ * Scrolling up keeps loading until a whole year above the first event is empty (before the
+ * calendars existed); from there each "Load earlier" adds another year.
+ */
+const QUIET_DAYS = 365;
 /** Rough heights for days not measured yet: padding plus one row per event. */
 const DAY_PADDING = 17;
 const ROW_HEIGHT = 32;
@@ -93,6 +97,11 @@ export function ScheduleView({
   const anchorKey = dateKey(anchor);
 
   const groups = useMemo(() => groupByDay(days, events), [days, events]);
+  // Nothing in the earliest year loaded: stop loading by itself.
+  const quiet =
+    scheduleBack >= QUIET_DAYS &&
+    days.length > 0 &&
+    differenceInCalendarDays(groups[0]?.day ?? anchor, days[0]) >= QUIET_DAYS;
   const badges = useMemo(() => eventBadges(events, now.getTime()), [events, now]);
 
   const virtualizer = useVirtualizer({
@@ -191,7 +200,7 @@ export function ScheduleView({
         if (loading) return;
         for (const x of entries) {
           if (!x.isIntersecting) continue;
-          if (x.target === head && scheduleBack < BACK_MAX) setScheduleBack(Math.min(BACK_MAX, scheduleBack + BACK_STEP));
+          if (x.target === head && !quiet) setScheduleBack(scheduleBack + BACK_STEP);
           // Auto-load up to a year ahead; beyond that the button stays for explicit loading.
           if (x.target === tail && scheduleDays < 365) setScheduleDays(scheduleDays + 60);
         }
@@ -201,19 +210,23 @@ export function ScheduleView({
     io.observe(head);
     io.observe(tail);
     return () => io.disconnect();
-  }, [scheduleDays, setScheduleDays, scheduleBack, setScheduleBack, loading]);
+  }, [scheduleDays, setScheduleDays, scheduleBack, setScheduleBack, loading, quiet]);
 
-  const reachedStart = scheduleBack >= BACK_MAX;
   const items = virtualizer.getVirtualItems();
   const margin = virtualizer.options.scrollMargin;
   return (
     <div ref={scroller} onScroll={onScroll} className="relative h-full overflow-y-auto" data-testid="schedule-view">
       <div className="mx-auto max-w-4xl px-4 py-2">
         <div ref={top} className="flex h-10 items-center justify-center text-[12px] text-muted" data-testid="schedule-top">
-          {reachedStart ? (
-            `Showing events from ${days[0]?.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
-          ) : loading ? (
+          {loading ? (
             <Spinner className="size-4" />
+          ) : quiet ? (
+            <span className="flex items-center gap-2">
+              No events before {groups[0]?.day.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+              <Button size="sm" variant="ghost" onClick={() => setScheduleBack(scheduleBack + QUIET_DAYS)}>
+                Load earlier
+              </Button>
+            </span>
           ) : null}
         </div>
         {groups.length === 0 && !loading && (
