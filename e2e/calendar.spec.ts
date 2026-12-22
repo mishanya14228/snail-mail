@@ -166,3 +166,30 @@ test("searches event titles and lists matches like the schedule", async ({ page 
   await page.getByRole("button", { name: "Search events (/)" }).click();
   await expect(input).toHaveValue("");
 });
+
+test("the schedule loads earlier days when scrolled up, and Today goes back", async ({ page }) => {
+  await openCalendar(page);
+  await page.keyboard.press("a");
+  const list = page.getByTestId("schedule-view");
+  await expect(list).toBeVisible();
+  const key = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = page.getByTestId(`schedule-day-${key(new Date())}`);
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  // Earlier days are loaded above, but the list still opens on today.
+  await expect(page.getByTestId(`schedule-day-${key(yesterday)}`)).toBeAttached();
+  const topOf = async () => (await today.boundingBox())!.y - (await list.boundingBox())!.y;
+  await expect.poll(topOf).toBeLessThan(40);
+  await expect(page.getByText("Retro")).not.toBeInViewport();
+
+  await list.evaluate((el) => el.scrollBy(0, -300));
+  await expect(page.getByText("Retro")).toBeInViewport();
+  // Keep scrolling: a month further back arrives without the view jumping to it.
+  await list.evaluate((el) => (el.scrollTop = 0));
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+
+  await page.getByRole("button", { name: "Today" }).click();
+  await expect.poll(topOf).toBeLessThan(40);
+});

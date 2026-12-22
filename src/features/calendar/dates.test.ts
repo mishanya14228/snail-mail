@@ -37,6 +37,13 @@ describe("rangeFor", () => {
     expect(r.days).toHaveLength(60);
     expect(dateKey(r.start)).toBe("2026-12-09");
   });
+
+  it("schedule view can start days before its date", () => {
+    const r = rangeFor("schedule", wed, 1, 60, 30);
+    expect(r.days).toHaveLength(90);
+    expect(dateKey(r.start)).toBe("2026-11-09");
+    expect(dateKey(r.end)).toBe("2027-02-07");
+  });
 });
 
 describe("monthWeeks", () => {

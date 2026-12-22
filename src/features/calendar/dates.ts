@@ -54,7 +54,13 @@ export interface VisibleRange {
 
 export const SCHEDULE_DAYS = 60;
 
-export function rangeFor(view: CalendarView, anchor: Date, weekStart: WeekStart, scheduleDays = SCHEDULE_DAYS): VisibleRange {
+export function rangeFor(
+  view: CalendarView,
+  anchor: Date,
+  weekStart: WeekStart,
+  scheduleDays = SCHEDULE_DAYS,
+  scheduleBack = 0,
+): VisibleRange {
   const a = startOfDay(anchor);
   let start: Date;
   let count: number;
@@ -78,8 +84,8 @@ export function rangeFor(view: CalendarView, anchor: Date, weekStart: WeekStart,
       break;
     }
     case "schedule":
-      start = a;
-      count = scheduleDays;
+      start = addDays(a, -scheduleBack);
+      count = scheduleBack + scheduleDays;
       break;
   }
   const days = Array.from({ length: count }, (_, i) => addDays(start, i));
