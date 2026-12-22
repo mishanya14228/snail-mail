@@ -105,7 +105,7 @@ function AskDialog({ ask, more }: { ask: McpAsk; more: number }) {
           <div className="overflow-hidden rounded-lg border border-line">
             {ask.fields.length > 0 && (
               <div
-                className={`grid grid-cols-[72px_minmax(0,1fr)] gap-y-1 bg-sunken px-3 py-2.5 text-[12px] ${ask.preview ? "border-b border-line" : ""}`}
+                className={`grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 bg-sunken px-3 py-2.5 text-[12px] ${ask.preview ? "border-b border-line" : ""}`}
               >
                 {ask.fields.map((f) => (
                   <div key={f.label} className="contents">
