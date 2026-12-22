@@ -193,3 +193,23 @@ test("the schedule loads earlier days when scrolled up, and Today goes back", as
   await page.getByRole("button", { name: "Today" }).click();
   await expect.poll(topOf).toBeLessThan(40);
 });
+
+test("the schedule renders only the days in view", async ({ page }) => {
+  await openCalendar(page);
+  await page.keyboard.press("a");
+  const list = page.getByTestId("schedule-view");
+  await expect(list).toBeVisible();
+  const rendered = page.locator("[data-day]");
+  await expect.poll(() => rendered.count()).toBeGreaterThan(3);
+  // Two months of daily stand-ups ahead and behind, yet only a screenful (plus overscan) is in the page.
+  await expect.poll(() => rendered.count()).toBeLessThan(30);
+
+  // Far down the list, Today brings today back even though it is no longer rendered.
+  for (let i = 0; i < 8; i++) await list.evaluate((el) => el.scrollBy(0, 2500));
+  const key = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = page.locator(`[data-day="${key(new Date())}"]`);
+  await expect(today).toHaveCount(0);
+  await page.getByRole("button", { name: "Today" }).click();
+  await expect.poll(async () => (await today.boundingBox())!.y - (await list.boundingBox())!.y).toBeLessThan(40);
+});
