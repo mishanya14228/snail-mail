@@ -186,13 +186,13 @@ function ThreadMenuContent({ thread, threads }: { thread: ThreadSummary; threads
         <Item
           icon={allPinned ? <PinOff className="size-[15px]" /> : <Pin className="size-[15px]" />}
           label={allPinned ? "Unpin" : "Pin"}
-          keys="D"
+          keys="P"
           onSelect={() => run({ kind: allPinned ? "unpin" : "pin" })}
         />
         <Item
           icon={<Trash2 className="size-[15px]" />}
           label="Trash"
-          keys="#"
+          keys="D"
           onSelect={() => run({ kind: "trash" })}
         />
         <Item
@@ -249,13 +249,13 @@ function ThreadMenuContent({ thread, threads }: { thread: ThreadSummary; threads
             <Item
               icon={<Reply className="size-[15px]" />}
               label="Reply"
-              keys="⇧R"
+              keys="R"
               onSelect={() => void reply("reply")}
             />
             <Item
               icon={<ReplyAll className="size-[15px]" />}
               label="Reply all"
-              keys="R"
+              keys="⇧R"
               onSelect={() => void reply("replyAll")}
             />
             <Item
