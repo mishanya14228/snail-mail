@@ -20,6 +20,7 @@ import { useSettings } from "@/lib/queries";
 import type { Account, Address, AttachmentInfo, MessageView } from "@/lib/types";
 import { Avatar, IconButton, Spinner } from "@/components/ui";
 import { MessageFrame } from "@/components/MessageFrame";
+import { useHoveredLink } from "./LinkPreview";
 import { firstName, sameEmail, shortName } from "./address";
 import { openReply } from "./compose";
 import { formatListDate, formatMessageDate, formatSize } from "./format";
@@ -184,6 +185,7 @@ function Body({ message }: { message: MessageView }) {
   const settings = useSettings();
   const [allowRemote, setAllowRemote] = useState(settings.data?.remoteImages === "always");
   const body = useMessageBody(message.id, allowRemote);
+  const setHoveredLink = useHoveredLink((s) => s.set);
 
   if (body.isLoading) {
     return (
@@ -220,7 +222,7 @@ function Body({ message }: { message: MessageView }) {
         {b.html ? (
           // Emails are designed for white paper; in dark mode give the sheet a margin so it reads as one.
           <div className="dark:rounded-lg dark:bg-white dark:p-3">
-            <MessageFrame html={b.html} title={message.subject} />
+            <MessageFrame html={b.html} title={message.subject} onLinkHover={setHoveredLink} />
           </div>
         ) : (
           <pre className="selectable whitespace-pre-wrap break-words font-sans text-[14px] leading-[1.55] text-fg">{b.text}</pre>
