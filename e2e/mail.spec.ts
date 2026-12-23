@@ -304,3 +304,21 @@ test("the menu acts on the whole selection when right-clicked inside it", async 
   await expect(shelf).toContainText("Design review: new event editor");
   await expect(shelf).toContainText("Calendar sync drops events");
 });
+
+test("hovering a link in an email shows where it goes", async ({ page }) => {
+  await row(page, "Local-first software is having a moment").click();
+  const mail = page.frameLocator('iframe[title^="The Weekly Byte #142"]');
+  const preview = page.getByTestId("link-preview");
+  await expect(preview).toHaveCount(0);
+
+  await mail.getByRole("link", { name: "Read the full issue" }).hover();
+  await expect(preview).toContainText("https://weeklybyte.news/142");
+  await expect(preview.locator(".font-semibold")).toHaveText("weeklybyte.news");
+
+  await mail.getByRole("link", { name: "Unsubscribe" }).hover();
+  await expect(preview).toContainText("weeklybyte.news/unsubscribe");
+
+  // Leaving the email hides it.
+  await page.getByTestId("thread-subject").hover();
+  await expect(preview).toHaveCount(0);
+});

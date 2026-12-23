@@ -24,6 +24,7 @@ import { useMailActions } from "./actions";
 import { openReply } from "./compose";
 import { CollapsedMessage, ExpandedMessage } from "./MessageItem";
 import { ROLE_LABELS, useFolders, useThread } from "./queries";
+import { LinkPreview, useHoveredLink } from "./LinkPreview";
 
 function MoveMenu({ thread, folders }: { thread: ThreadDetail; folders: Folder[] }) {
   const { act } = useMailActions();
@@ -109,6 +110,8 @@ export function ReadingPane() {
   const [showAll, setShowAll] = useState(false);
   const initFor = useRef<number | null>(null);
   const markedFor = useRef<number | null>(null);
+  // A link preview belongs to the conversation it was hovered in.
+  useEffect(() => () => useHoveredLink.getState().set(null), [selectedId]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const data = thread.data;
@@ -195,6 +198,8 @@ export function ReadingPane() {
         </IconButton>
       </DragBar>
 
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      <LinkPreview />
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-sunken">
         <div className="mx-auto max-w-[860px] px-6 pb-16 pt-5">
           <div className="mb-4 px-1">
@@ -272,6 +277,7 @@ export function ReadingPane() {
             </button>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
