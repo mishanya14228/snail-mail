@@ -84,11 +84,12 @@ function useMailHotkeys() {
         if (useUi.getState().selectedThreadId === null) move(1);
       },
       e: () => act(targets(), { kind: "done" }),
-      d: () => {
+      p: () => {
         const ids = targets();
         const allPinned = ids.length > 0 && summaries(ids).every((t) => t.flagged);
         act(ids, { kind: allPinned ? "unpin" : "pin" });
       },
+      d: () => act(targets(), { kind: "trash" }),
       "#": () => act(targets(), { kind: "trash" }),
       delete: () => act(targets(), { kind: "trash" }),
       backspace: () => act(targets(), { kind: "trash" }),
@@ -99,8 +100,8 @@ function useMailHotkeys() {
       },
       "!": () => act(targets(), { kind: "spam" }),
       z: undoLast,
-      r: () => reply("replyAll"),
-      "shift+r": () => reply("reply"),
+      r: () => reply("reply"),
+      "shift+r": () => reply("replyAll"),
       f: () => reply("forward"),
       c: () => openComposer(),
       "/": () => useMail.getState().focusSearch(),
@@ -155,7 +156,7 @@ function useThreadCommands() {
         id: "thread-pin",
         group: "Conversation",
         title: "Pin / unpin",
-        shortcut: "D",
+        shortcut: "P",
         keywords: ["flag", "star"],
         run: () => act([selected], { kind: flagged() ? "unpin" : "pin" }),
       },
@@ -163,7 +164,7 @@ function useThreadCommands() {
         id: "thread-trash",
         group: "Conversation",
         title: "Move to Trash",
-        shortcut: "#",
+        shortcut: "D",
         run: () => act([selected], { kind: "trash" }),
       },
       {

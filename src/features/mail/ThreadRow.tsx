@@ -121,17 +121,17 @@ export const ThreadRow = memo(function ThreadRow({
             {thread.snippet || "No preview"}
           </p>
           <div className="flex gap-1.5">
-            <ActionChip label="Done" keys="E" onClick={() => onAction("done")}>
-              <Check className="size-3.5" />
+            <ActionChip label="Delete" keys="D" onClick={() => onAction("trash")}>
+              <Trash2 className="size-3.5" />
             </ActionChip>
             <ActionChip
               label={thread.flagged ? "Unpin" : "Pin"}
-              keys="D"
+              keys="P"
               onClick={() => onAction(thread.flagged ? "unpin" : "pin")}
             >
               {thread.flagged ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
             </ActionChip>
-            <ActionChip label="Reply" keys="⇧R" onClick={() => onAction("reply")}>
+            <ActionChip label="Reply" keys="R" onClick={() => onAction("reply")}>
               <Reply className="size-3.5" />
             </ActionChip>
           </div>
@@ -141,16 +141,13 @@ export const ThreadRow = memo(function ThreadRow({
       {/* Quick actions on hover, in place of the date; the open row has its own. */}
       {!expanded && (
         <div className="absolute right-2 top-1.5 hidden items-center gap-0.5 rounded-md bg-elevated/95 p-0.5 shadow-sm ring-1 ring-line group-hover:flex">
-          <RowButton label="Done (E)" onClick={() => onAction("done")}>
-            <Check className="size-3.5" />
-          </RowButton>
           <RowButton
-            label={thread.flagged ? "Unpin (D)" : "Pin (D)"}
+            label={thread.flagged ? "Unpin (P)" : "Pin (P)"}
             onClick={() => onAction(thread.flagged ? "unpin" : "pin")}
           >
             {thread.flagged ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
           </RowButton>
-          <RowButton label="Trash (#)" onClick={() => onAction("trash")}>
+          <RowButton label="Trash (D)" onClick={() => onAction("trash")}>
             <Trash2 className="size-3.5" />
           </RowButton>
         </div>

@@ -34,7 +34,7 @@ test("E marks done and Undo restores", async ({ page }) => {
 
 test("pinning moves a conversation onto the pinned shelf", async ({ page }) => {
   await row(page, "Calendar sync drops events").click();
-  await page.keyboard.press("d");
+  await page.keyboard.press("p");
 
   const card = page
     .getByTestId("pinned-shelf")
@@ -55,7 +55,7 @@ test("pinning moves a conversation onto the pinned shelf", async ({ page }) => {
 test("a mouse wheel over the pinned shelf scrolls it sideways", async ({ page }) => {
   for (const subject of ["Calendar sync drops events", "Dinner Saturday", "Weekly Byte"]) {
     await row(page, subject).first().click();
-    await page.keyboard.press("d");
+    await page.keyboard.press("p");
   }
   const strip = page.getByTestId("pinned-card").first().locator("..");
   const scrollLeft = () => strip.evaluate((el) => el.scrollLeft);
@@ -81,9 +81,9 @@ test("the open conversation unfolds with actions, and the list filters", async (
   await expect(composer.getByLabel("Subject")).toHaveValue(/Design review: new event editor/);
   await page.keyboard.press("Escape");
 
-  await details.getByRole("button", { name: /Done/ }).click();
+  await details.getByRole("button", { name: /Delete/ }).click();
   await expect(row(page, "Design review: new event editor")).toHaveCount(0);
-  await expect(page.getByTestId("toast")).toContainText("Marked as done");
+  await expect(page.getByTestId("toast")).toContainText("Moved to Trash");
 
   // Unread hides read conversations (the open one stays while it is shown).
   const read = row(page, "Photos from the weekend");

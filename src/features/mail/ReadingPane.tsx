@@ -172,13 +172,13 @@ export function ReadingPane() {
           </IconButton>
         )}
         <IconButton
-          label={t.flagged ? "Unpin (D)" : "Pin (D)"}
+          label={t.flagged ? "Unpin (P)" : "Pin (P)"}
           active={t.flagged}
           onClick={() => act([t.id], { kind: t.flagged ? "unpin" : "pin" })}
         >
           <Pin className={t.flagged ? "size-4 fill-current text-accent" : "size-4"} />
         </IconButton>
-        <IconButton label="Trash (#)" onClick={() => act([t.id], { kind: "trash" })}>
+        <IconButton label="Trash (D)" onClick={() => act([t.id], { kind: "trash" })}>
           <Trash2 className="size-4" />
         </IconButton>
         <IconButton label="Mark as unread (U)" onClick={() => act([t.id], { kind: "markUnread" })}>
@@ -187,10 +187,10 @@ export function ReadingPane() {
         {folders && <MoveMenu thread={data} folders={folders} />}
         <SaveConversationButton messages={data.messages} />
         <span className="mx-1.5 h-5 w-px bg-line" />
-        <IconButton label="Reply (⇧R)" onClick={() => openReply(latest.id, "reply")}>
+        <IconButton label="Reply (R)" onClick={() => openReply(latest.id, "reply")}>
           <Reply className="size-4" />
         </IconButton>
-        <IconButton label="Reply all (R)" onClick={() => openReply(latest.id, "replyAll")}>
+        <IconButton label="Reply all (⇧R)" onClick={() => openReply(latest.id, "replyAll")}>
           <ReplyAll className="size-4" />
         </IconButton>
         <IconButton label="Forward (F)" onClick={() => openReply(latest.id, "forward")}>

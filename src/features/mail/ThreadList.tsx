@@ -408,7 +408,7 @@ function BulkBar({ ids, threads }: { ids: number[]; threads: ThreadSummary[] }) 
       </IconButton>
       <IconButton
         size="sm"
-        label={allPinned ? "Unpin (D)" : "Pin (D)"}
+        label={allPinned ? "Unpin (P)" : "Pin (P)"}
         onClick={() => act(ids, { kind: allPinned ? "unpin" : "pin" })}
       >
         <Pin className="size-4" />
@@ -420,7 +420,7 @@ function BulkBar({ ids, threads }: { ids: number[]; threads: ThreadSummary[] }) 
       >
         {anyUnread ? <MailOpen className="size-4" /> : <Mail className="size-4" />}
       </IconButton>
-      <IconButton size="sm" label="Trash (#)" onClick={() => act(ids, { kind: "trash" })}>
+      <IconButton size="sm" label="Trash (D)" onClick={() => act(ids, { kind: "trash" })}>
         <Trash2 className="size-4" />
       </IconButton>
     </div>

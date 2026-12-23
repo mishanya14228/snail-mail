@@ -22,8 +22,8 @@ const GROUPS: { title: string; items: [string[], string][] }[] = [
     title: "Triage",
     items: [
       [["E"], "Done (archive)"],
-      [["D"], "Pin / unpin"],
-      [["#"], "Trash"],
+      [["P"], "Pin / unpin"],
+      [["D"], "Trash"],
       [["U"], "Read / unread"],
       [["!"], "Spam"],
       [["Z"], "Undo"],
@@ -34,8 +34,8 @@ const GROUPS: { title: string; items: [string[], string][] }[] = [
     title: "Write",
     items: [
       [["C"], "Compose"],
-      [["R"], "Reply all"],
-      [["⇧", "R"], "Reply"],
+      [["R"], "Reply"],
+      [["⇧", "R"], "Reply all"],
       [["F"], "Forward"],
       [["⌘", "↵"], "Send"],
       [["Esc"], "Close composer"],
