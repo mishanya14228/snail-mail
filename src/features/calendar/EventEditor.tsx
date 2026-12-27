@@ -16,6 +16,7 @@ import { buildRecurrence, detectPreset, presetLabel, REPEAT_PRESETS, type Repeat
 import type { AskFn } from "./ScopeDialog";
 import { useCal, type EditorState } from "./store";
 import { descriptionToText, reminderText } from "./text";
+import { shortcutKey } from "@/lib/hotkeys";
 
 interface FormState {
   title: string;
@@ -149,7 +150,7 @@ function Shell({ children, onEscape, onSave }: { children: React.ReactNode; onEs
         e.preventDefault();
         e.stopPropagation();
         handlers.current.onEscape();
-      } else if ((e.metaKey || e.ctrlKey) && (e.key === "Enter" || e.key.toLowerCase() === "s")) {
+      } else if ((e.metaKey || e.ctrlKey) && (e.key === "Enter" || shortcutKey(e) === "s")) {
         e.preventDefault();
         e.stopPropagation();
         handlers.current.onSave?.();
