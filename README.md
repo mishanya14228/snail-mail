@@ -5,12 +5,13 @@
 <h1 align="center">Snail</h1>
 
 <p align="center">
-  A small, fast mail and calendar app for macOS.<br>
+  <b>An AI-friendly mail and calendar app for macOS, with a built-in MCP server and a CLI.</b><br>
   Gmail and any IMAP/SMTP account, Google Calendar, keyboard first. Everything stays on your Mac.
 </p>
 
 <p align="center">
   <a href="#features">Features</a> ·
+  <a href="#for-ai-agents-mcp-and-cli">MCP and CLI</a> ·
   <a href="#install">Install</a> ·
   <a href="#keyboard-shortcuts">Shortcuts</a> ·
   <a href="#privacy">Privacy</a> ·
@@ -21,6 +22,7 @@
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-black?logo=apple">
   <img alt="Rust" src="https://img.shields.io/badge/core-Rust-b7410e?logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/shell-Tauri%202-24c8db?logo=tauri">
+  <a href="#for-ai-agents-mcp-and-cli"><img alt="MCP server" src="https://img.shields.io/badge/MCP-server-8a5cf6"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
@@ -31,6 +33,11 @@ and pleasant to use from the keyboard. There is no company, server, account or s
 behind it. It talks straight to your mail server and to Google, keeps its data in a local
 SQLite file, and uses about 75 MB of memory with three accounts syncing in the background
 (Activity Monitor's Memory column).
+
+It is built to work with AI agents as well as with you: Claude Code, Claude Desktop or any
+other MCP client can search and read your mail, look at your calendar, triage conversations
+and write drafts through Snail, and Snail asks you before anything changes. See
+[For AI agents](#for-ai-agents-mcp-and-cli).
 
 It is not trying to cover everything. See [Status](#status) for what it does not do.
 
@@ -95,9 +102,7 @@ Screenshots show the built-in mock data (`npm run dev`), not real accounts.
 ### Everything else
 
 - **Command palette** (`⌘K`) for every action, and `?` for the list of shortcuts.
-- **MCP server** (Settings → MCP, off by default) so Claude Code, Claude Desktop and other MCP
-  clients can read your mail and calendar. Each tool is Off, Ask or Allow; Ask shows a prompt
-  in Snail first, and whole accounts can be hidden from it.
+- **MCP server and CLI** for AI agents; see [the next section](#for-ai-agents-mcp-and-cli).
 - **Pages:** pin web pages next to Mail and Calendar.
 - Notifications for new mail and event reminders, a Dock badge with the unread count, and a
   menu bar icon. Closing the window keeps Snail syncing; `⌘Q` quits.
@@ -108,6 +113,49 @@ Screenshots show the built-in mock data (`npm run dev`), not real accounts.
 | Command palette | Dark mode |
 |---|---|
 | ![The command palette listing Go to Inbox, Sent, Drafts and more](docs/screenshots/palette.png) | ![A flight confirmation in dark mode, with sender logos in the list](docs/screenshots/mail-dark.png) |
+
+## For AI agents: MCP and CLI
+
+### MCP server
+
+Settings → MCP turns on a [Model Context Protocol](https://modelcontextprotocol.io) server
+inside Snail (it is off until you do). Apps on your Mac connect to it through the app's own
+binary, so there is nothing else to install or keep running:
+
+```sh
+claude mcp add --scope user snail -- /Applications/Snail.app/Contents/MacOS/snail mcp
+```
+
+The same page has the snippet for Claude Desktop's config, and one for an agent on another
+machine that reaches your Mac over SSH (for example over Tailscale).
+
+| Tools | Default |
+|---|---|
+| `list_threads`, `search_mail`, `get_thread`, `list_folders` | Allow |
+| `list_events`, `search_events` | Allow |
+| `mark_read` | Allow |
+| `mark_done`, `pin`, `move_threads`, `trash_threads`, `create_draft` | Ask |
+| `send_message` | Off |
+
+- **Off, Ask or Allow for every tool.** Off hides the tool from apps; Ask shows what the app
+  wants to do (for a draft: from, to, subject and the text) and waits for you, declining after
+  two minutes without an answer.
+- **Accounts can be hidden** from apps entirely.
+- **An activity list** shows which app called what, and whether you allowed it, for the last week.
+- Mail reaches the agent as plain text, without quoted replies or remote images.
+- The server talks over a socket on your Mac only, and exists only while Snail runs.
+
+| Settings → MCP | An app asking first |
+|---|---|
+| ![MCP settings: the server is running with Claude Code connected, accounts and a level for each tool](docs/screenshots/mcp-settings.png) | ![Claude Code wants to create a draft: the draft's sender, recipient, subject and text, with Deny and Allow](docs/screenshots/mcp-ask.png) |
+
+### CLI
+
+`snail-cli` is the same core without the window: add accounts, sync, list, read, search,
+triage and send mail, and sync and list events, from a terminal or a script. It keeps its own
+data folder (the dev app's by default, or `--data-dir`), so it is meant for scripts and
+trying the core, while the MCP server is the way to reach the app you use every day. See
+[The CLI](#the-cli) for the commands.
 
 ## Install
 
@@ -223,7 +271,10 @@ cargo run -p snail-cli -- auth google            # or: auth imap you@example.com
 cargo run -p snail-cli -- accounts
 cargo run -p snail-cli -- mail sync
 cargo run -p snail-cli -- mail list --mailbox inbox
+cargo run -p snail-cli -- mail search "invoice" --server
+cargo run -p snail-cli -- mail show 42
 cargo run -p snail-cli -- mail act done 42
+echo "Thanks!" | cargo run -p snail-cli -- mail send --from you@example.com --to sam@example.com --subject "Re: Friday"
 cargo run -p snail-cli -- cal sync && cargo run -p snail-cli -- cal list --days 7
 cargo run -p snail-cli -- run                    # background sync, IDLE and reminders until Ctrl-C
 ```

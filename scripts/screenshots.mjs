@@ -133,6 +133,24 @@ async function main() {
     await shotAround(page, popover, "join.png", 24);
     await page.close();
 
+    // MCP: the settings page, then an app asking before it creates a draft.
+    page = await freshPage(browser);
+    await page.getByRole("button", { name: "Settings (⌘,)" }).click();
+    await page.getByRole("button", { name: "MCP", exact: true }).click();
+    await page.getByTestId("mcp-settings").waitFor();
+    await page.getByRole("switch", { name: "Enable MCP server" }).click();
+    await page.getByTestId("mcp-status").getByText("Running").waitFor();
+    await mouseAway(page);
+    await settle(page, 600);
+    await page.screenshot({ path: OUT + "mcp-settings.png", clip: { x: 460, y: 56, width: 760, height: 824 } });
+    await page.evaluate(() => window.__snailMock.mcp.ask());
+    const ask = page.getByTestId("mcp-ask");
+    await ask.waitFor();
+    await mouseAway(page);
+    await settle(page);
+    await shotAround(page, ask, "mcp-ask.png", 28);
+    await page.close();
+
     // Dark mode.
     page = await freshPage(browser, "dark");
     await page.getByTestId("pinned-card").filter({ hasText: "Your flight to Lisbon" }).click();
