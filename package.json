@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "tauri": "tauri",
-    "install-app": "sh scripts/install-app.sh"
+    "install-app": "sh scripts/install-app.sh",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.6",
