@@ -23,6 +23,9 @@ impl Core {
     pub async fn save_settings(&self, mut settings: AppSettings) -> Result<()> {
         settings.poll_minutes = settings.poll_minutes.clamp(1, 120);
         settings.week_start = settings.week_start.min(6);
+        if ![0, 5, 10, 20].contains(&settings.undo_send_seconds) {
+            settings.undo_send_seconds = 10;
+        }
         if settings.remote_images != "always" {
             settings.remote_images = "never".into();
         }

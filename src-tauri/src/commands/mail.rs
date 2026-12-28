@@ -89,6 +89,33 @@ pub async fn mail_send(state: State<'_, AppState>, message: OutgoingMessage) -> 
 }
 
 #[tauri::command]
+pub async fn mail_suggest_addresses(
+    state: State<'_, AppState>,
+    query: String,
+    limit: usize,
+) -> CmdResult<Vec<snail_core::mail::suggest::AddressSuggestion>> {
+    state.core.suggest_addresses(query, limit).await
+}
+
+#[tauri::command]
+pub async fn mail_unsubscribe_info(
+    state: State<'_, AppState>,
+    message_id: i64,
+) -> CmdResult<snail_core::mail::unsubscribe::UnsubscribeInfo> {
+    state.core.unsubscribe_info(message_id).await
+}
+
+/// Unsubscribes; a sender that only offers a web page has it opened in the browser.
+#[tauri::command]
+pub async fn mail_unsubscribe(app: AppHandle, state: State<'_, AppState>, message_id: i64) -> CmdResult<()> {
+    let result = state.core.unsubscribe(message_id).await?;
+    if let Some(url) = result.open_url {
+        app.opener().open_url(url, None::<&str>).map_err(|e| Error::Other(e.to_string()))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn mail_drafts(state: State<'_, AppState>) -> CmdResult<Vec<Draft>> {
     state.core.drafts().await
 }

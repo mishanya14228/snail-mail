@@ -121,7 +121,19 @@ test("compose and send a message", async ({ page }) => {
   await page.keyboard.type("Sent from the end-to-end test.");
   await composer.getByTestId("send").click();
 
+  // It waits, with Undo, before it leaves.
   await expect(composer).toHaveCount(0);
+  const sending = page.getByTestId("sending-toast");
+  await expect(sending).toContainText("Sending to sam@example.com in");
+  await sending.getByRole("button", { name: "Undo" }).click();
+  await expect(composer).toBeVisible();
+  await expect(composer.getByLabel("Subject")).toHaveValue("Snail e2e hello");
+
+  await page.clock.install();
+  await composer.getByTestId("send").click();
+  await expect(sending).toBeVisible();
+  await page.clock.runFor(11_000);
+  await expect(sending).toHaveCount(0);
   await expect(page.getByTestId("toast")).toContainText("Message sent");
 
   await page.getByTestId("mailbox-sent").click();
@@ -321,4 +333,43 @@ test("hovering a link in an email shows where it goes", async ({ page }) => {
   // Leaving the email hides it.
   await page.getByTestId("thread-subject").hover();
   await expect(preview).toHaveCount(0);
+});
+
+test("the To field suggests people you wrote to, and adds one with the keyboard", async ({ page }) => {
+  await page.keyboard.press("c");
+  const composer = page.getByTestId("composer");
+  const to = composer.getByLabel("To", { exact: true });
+  await to.fill("ja");
+  const list = page.getByTestId("address-suggestions");
+  await expect(list.getByRole("option").first()).toContainText("Jamie Rivera");
+  await expect(list).not.toContainText("Weekly Byte");
+
+  // Escape closes the list and keeps the composer and the text.
+  await to.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(composer).toBeVisible();
+  await expect(to).toHaveValue("ja");
+
+  await to.press("m");
+  await expect(list.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+  await to.press("Enter");
+  await expect(list).toHaveCount(0);
+  await expect(composer).toContainText("Jamie Rivera");
+  await expect(to).toHaveValue("");
+});
+
+test("unsubscribes from a newsletter after confirming", async ({ page }) => {
+  await row(page, "Local-first software is having a moment").click();
+  const message = page.getByTestId("message").last();
+  await message.getByRole("button", { name: "Unsubscribe" }).click();
+
+  const dialog = page.getByRole("alertdialog", { name: "Unsubscribe from Weekly Byte?" });
+  await expect(dialog).toContainText("weeklybyte.news");
+  await expect(dialog).toContainText("Nothing opens in your browser");
+  await dialog.getByRole("button", { name: "Unsubscribe" }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId("toast")).toContainText("Unsubscribed from Weekly Byte");
+  await expect(message.getByTestId("unsubscribed")).toBeVisible();
+  await expect(message.getByRole("button", { name: "Unsubscribe" })).toHaveCount(0);
 });

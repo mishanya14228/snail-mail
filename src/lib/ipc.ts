@@ -32,6 +32,8 @@ import type {
   OutgoingMessage,
   PlatformInfo,
   RsvpResponse,
+  AddressSuggestion,
+  UnsubscribeInfo,
   SearchScope,
   SenderLogo,
   ServerGuess,
@@ -106,6 +108,10 @@ export const api = {
     composeSeed: (messageId: number, mode: "reply" | "replyAll" | "forward") =>
       call<ComposeSeed>("mail_compose_seed", { messageId, mode }),
     send: (message: OutgoingMessage) => call<void>("mail_send", { message }),
+    suggestAddresses: (query: string, limit = 6) =>
+      call<AddressSuggestion[]>("mail_suggest_addresses", { query, limit }),
+    unsubscribeInfo: (messageId: number) => call<UnsubscribeInfo>("mail_unsubscribe_info", { messageId }),
+    unsubscribe: (messageId: number) => call<void>("mail_unsubscribe", { messageId }),
     drafts: () => call<Draft[]>("mail_drafts"),
     saveDraft: (id: string | null, message: OutgoingMessage) => call<Draft>("mail_draft_save", { id, message }),
     deleteDraft: (id: string) => call<void>("mail_draft_delete", { id }),

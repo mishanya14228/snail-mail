@@ -364,6 +364,12 @@ pub struct MessageView {
     pub roles: Vec<FolderRole>,
     /// The Message-ID header, without angle brackets.
     pub message_id: Option<String>,
+    /// The sender offers a way to unsubscribe (a List-Unsubscribe header).
+    #[serde(default)]
+    pub can_unsubscribe: bool,
+    /// The user has unsubscribed from this sender.
+    #[serde(default)]
+    pub unsubscribed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -639,6 +645,10 @@ pub struct AppSettings {
     pub dim_past_events: bool,
     /// Show the logo a sender's domain publishes in place of initials.
     pub sender_logos: bool,
+    /// Seconds a sent message waits, and can be undone, before it leaves: 0, 5, 10 or 20.
+    pub undo_send_seconds: u32,
+    /// Show the next meeting's countdown ("Standup · 12 min") next to the menu bar icon.
+    pub menu_bar_countdown: bool,
 }
 
 impl Default for AppSettings {
@@ -655,6 +665,8 @@ impl Default for AppSettings {
             show_declined: true,
             dim_past_events: true,
             sender_logos: true,
+            undo_send_seconds: 10,
+            menu_bar_countdown: true,
         }
     }
 }

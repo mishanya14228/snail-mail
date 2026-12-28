@@ -13,6 +13,7 @@ import { describeRecurrence } from "./rrule";
 import { markDismissed, rectOf, useCal, type AnchorRect } from "./store";
 import { descriptionToText, Linkified, reminderText } from "./text";
 import { ColorDot, Row, TypeIcon } from "./EventBits";
+import { meetingProvider, meetingWhen, useNow } from "./countdown";
 
 type Ask = (a: { title: string; confirm: string; plain?: boolean; body?: string; danger?: boolean }) => Promise<EditScope | null>;
 
@@ -203,19 +204,7 @@ export function EventPopover({ events, ask }: { events: CalEvent[]; ask: Ask }) 
           )}
         </Row>
 
-        {inst.conferenceUrl && (
-          <Row icon={<Video className="size-4" />} className="py-2">
-            <a
-              href={inst.conferenceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-[13px] font-medium text-accent-fg hover:brightness-110"
-            >
-              Join video call
-            </a>
-            <div className="mt-1 truncate text-[12px] text-muted">{inst.conferenceUrl.replace(/^https?:\/\//, "")}</div>
-          </Row>
-        )}
+        {inst.conferenceUrl && <JoinRow url={inst.conferenceUrl} event={e} />}
 
         {inst.location && (
           <Row icon={<MapPin className="size-4" />}>
@@ -321,5 +310,46 @@ export function EventPopover({ events, ask }: { events: CalEvent[]; ask: Ask }) 
         )}
       </div>
     </Popover>
+  );
+}
+
+/** "Join Google Meet", when it starts, the link and Copy link. */
+function JoinRow({ url, event }: { url: string; event: CalEvent }) {
+  const now = useNow(15_000).getTime();
+  const [copied, setCopied] = useState(false);
+  const provider = meetingProvider(url);
+  const when = event.allDay ? null : meetingWhen(event.start, event.end, now);
+  const soon = !event.allDay && event.start.getTime() - now < 10 * 60_000 && event.end.getTime() > now;
+  return (
+    <Row icon={<Video className="size-4" />} className="py-2">
+      <div className="flex items-center gap-2.5">
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-[13px] font-medium text-accent-fg hover:brightness-110"
+        >
+          Join {provider ?? "video call"}
+        </a>
+        {when && (
+          <span className={clsx("text-[12px]", soon ? "font-medium text-accent" : "text-muted")}>{when}</span>
+        )}
+      </div>
+      <div className="mt-1 flex min-w-0 items-center gap-2 text-[12px] text-muted">
+        <span className="selectable min-w-0 truncate">{url.replace(/^https?:\/\//, "")}</span>
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard.writeText(url).then(() => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1500);
+            });
+          }}
+          className="shrink-0 font-medium text-accent hover:underline"
+        >
+          {copied ? "Copied" : "Copy link"}
+        </button>
+      </div>
+    </Row>
   );
 }

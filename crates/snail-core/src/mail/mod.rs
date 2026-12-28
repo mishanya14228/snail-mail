@@ -12,4 +12,6 @@ pub mod query;
 pub mod search;
 pub mod smtp;
 pub mod store;
+pub mod suggest;
+pub mod unsubscribe;
 pub mod sync;

@@ -108,7 +108,8 @@ test("opening an event shows its details", async ({ page }) => {
   const popover = page.getByTestId("event-popover");
   await expect(popover).toBeVisible();
   await expect(popover.getByRole("heading", { name: /Design review: onboarding flow/ })).toBeVisible();
-  await expect(popover.getByRole("link", { name: "Join video call" })).toBeVisible();
+  await expect(popover.getByRole("link", { name: "Join Google Meet" })).toBeVisible();
+  await expect(popover.getByRole("button", { name: "Copy link" })).toBeVisible();
   await expect(popover).toContainText("Room 4.2 Atlas");
   await expect(popover).toContainText("4 guests");
 

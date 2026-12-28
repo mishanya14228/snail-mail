@@ -28,6 +28,7 @@ import { filterBySender } from "./navigation";
 import { useMessageBody } from "./queries";
 import { saveMessageEml } from "./eml";
 import { useMail } from "./store";
+import { UnsubscribeButton } from "./Unsubscribe";
 
 function recipientLine(m: MessageView, own: string | undefined): string {
   const name = (a: Address) => (own && sameEmail(a.email, own) ? "me" : firstName(a));
@@ -288,11 +289,12 @@ export function ExpandedMessage({
             ) : (
               <span className="truncate text-[13.5px] font-semibold">{shortName(from)}</span>
             )}
-            {from?.name && <span className="selectable min-w-0 truncate text-[12px] text-faint">{from.email}</span>}
+            {from?.name && <span className="selectable min-w-0 truncate text-[12px] text-faint [flex-shrink:8]">{from.email}</span>}
             <span className="hidden shrink-0 items-center gap-1 rounded bg-accent-soft px-1.5 text-[10.5px] font-medium leading-4 text-accent peer-hover/sender:inline-flex">
               <ListFilter className="size-2.5" />
               Show all mail
             </span>
+            <UnsubscribeButton message={message} />
             {message.draft && <span className="rounded bg-warning/15 px-1 text-[10.5px] font-semibold text-warning">Draft</span>}
           </div>
           <button

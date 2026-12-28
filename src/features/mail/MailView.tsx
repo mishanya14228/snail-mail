@@ -17,6 +17,7 @@ import { saveConversationEml, saveMessageEml } from "./eml";
 import { useMail } from "./store";
 import { ThreadList } from "./ThreadList";
 import { MailToasts } from "./Toasts";
+import { undoSend } from "./sendQueue";
 import type { ReplyMode } from "./reply";
 
 function isTyping(target: EventTarget | null) {
@@ -63,6 +64,7 @@ function useMailHotkeys() {
   };
   const summaries = (ids: number[]) => list().filter((t) => ids.includes(t.id));
   const undoLast = () => {
+    if (undoSend()) return;
     const toast = useMail.getState().toasts.at(-1);
     if (toast?.undoToken) {
       useMail.getState().dismissToast(toast.id);

@@ -72,3 +72,28 @@ export function nowLineIndex(items: CalEvent[], now: number): number | null {
   }
   return lastTimed < 0 ? null : lastTimed + 1;
 }
+
+/** "Google Meet", "Zoom", ... from a video call link; null for an unknown service. */
+export function meetingProvider(url: string): string | null {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  const is = (d: string) => host === d || host.endsWith(`.${d}`);
+  if (is("meet.google.com")) return "Google Meet";
+  if (is("zoom.us") || is("zoom.com")) return "Zoom";
+  if (is("teams.microsoft.com") || is("teams.live.com")) return "Teams";
+  if (is("webex.com")) return "Webex";
+  return null;
+}
+
+/** "Starts in 12 min", "Started 5 min ago", "Ended"; null more than a day ahead or for all-day events. */
+export function meetingWhen(start: Date, end: Date, now: number): string | null {
+  const s = start.getTime();
+  if (end.getTime() <= now) return "Ended";
+  if (s > now) return s - now < DAY_MS ? `Starts in ${spanText(s - now)}` : null;
+  const ago = Math.floor((now - s) / 60_000);
+  return ago < 1 ? "Starting now" : `Started ${spanText(now - s)} ago`;
+}

@@ -2,6 +2,8 @@
 // the real backend would: actions move messages between folders, undo restores them.
 
 import type {
+  AddressSuggestion,
+  UnsubscribeInfo,
   ActionResult,
   Address,
   AttachmentInfo,
@@ -613,6 +615,21 @@ function listThreads(mailbox: Mailbox): ThreadSummary[] {
     .sort((a, b) => b.lastDate - a.lastDate);
 }
 
+/** Mock senders with a List-Unsubscribe header, and how each one unsubscribes. */
+const LISTS: Record<string, Omit<UnsubscribeInfo, "list" | "accountEmail">> = {
+  "hello@weeklybyte.news": { kind: "oneClick", target: "weeklybyte.news" },
+  "booking@skyway-air.example": { kind: "mailto", target: "leave@lists.skyway-air.example" },
+  "notifications@github.com": { kind: "web", target: "github.com" },
+};
+const unsubscribed = new Set<string>();
+
+function unsubscribeInfo(id: number): UnsubscribeInfo {
+  const m = messages.find((x) => x.id === id);
+  const how = m && LISTS[m.from.email];
+  if (!m || !how) throw { kind: "invalid", message: "This sender doesn't offer a way to unsubscribe." };
+  return { ...how, list: m.from.name ?? m.from.email, accountEmail: ownAddress(m.accountId).email };
+}
+
 function messageView(m: MMessage): MessageView {
   return {
     id: m.id,
@@ -632,6 +649,8 @@ function messageView(m: MMessage): MessageView {
     hasAttachments: m.attachments.length > 0,
     roles: rolesOf(m),
     messageId: m.messageId,
+    canUnsubscribe: m.from.email in LISTS,
+    unsubscribed: unsubscribed.has(`${m.accountId}:${m.from.email}`),
   };
 }
 
@@ -751,6 +770,34 @@ function composeSeed(messageId: number, mode: ReplyMode): ComposeSeed {
   };
 }
 
+/** Mirrors the core: people written to first, then senders, newest first. */
+function suggestAddresses(query: string, limit: number): AddressSuggestion[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const own = new Set([ME_WORK.email, ME_PERSONAL.email]);
+  const found = new Map<string, AddressSuggestion>();
+  const add = (a: Address, date: number, sent: boolean) => {
+    const email = a.email.toLowerCase();
+    const name = a.name?.toLowerCase() ?? "";
+    if (own.has(email) || !(email.startsWith(q) || name.startsWith(q) || name.includes(` ${q}`))) return;
+    if (!sent && (email in LISTS || /^(no-?reply|notifications?|mailer-daemon)/.test(email))) return;
+    const prev = found.get(email);
+    if (!prev) found.set(email, { name: a.name, email: a.email, sent, lastDate: date });
+    else {
+      prev.sent ||= sent;
+      if (date > prev.lastDate) prev.lastDate = date;
+      prev.name ??= a.name;
+    }
+  };
+  for (const m of messages) {
+    if (own.has(m.from.email)) for (const a of [...m.to, ...m.cc, ...m.bcc]) add(a, m.date, true);
+    else add(m.from, m.date, false);
+  }
+  return [...found.values()]
+    .sort((a, b) => Number(b.sent) - Number(a.sent) || b.lastDate - a.lastDate)
+    .slice(0, limit);
+}
+
 function send(out: OutgoingMessage) {
   const acct = out.accountId;
   const me = ownAddress(acct);
@@ -858,6 +905,15 @@ export const mailHandlers: Handlers = {
   mail_search_server: () => 0,
 
   mail_compose_seed: ({ messageId, mode }) => composeSeed(Number(messageId), mode as ReplyMode),
+
+  mail_suggest_addresses: ({ query, limit }) => suggestAddresses(String(query), Number(limit)),
+  mail_unsubscribe_info: ({ messageId }) => unsubscribeInfo(Number(messageId)),
+  mail_unsubscribe: ({ messageId }) => {
+    unsubscribeInfo(Number(messageId)); // throws for a sender without the header
+    const m = messages.find((x) => x.id === Number(messageId))!;
+    unsubscribed.add(`${m.accountId}:${m.from.email}`);
+    return null;
+  },
 
   mail_send: ({ message }) => {
     send(message as OutgoingMessage);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalEvent } from "./model";
-import { dayAheadText, eventBadges, nowLineIndex, spanText } from "./countdown";
+import { dayAheadText, eventBadges, meetingProvider, meetingWhen, nowLineIndex, spanText } from "./countdown";
 
 const now = new Date(2026, 11, 18, 16, 40).getTime();
 const at = (h: number, m = 0, day = 18) => new Date(2026, 11, day, h, m);
@@ -59,5 +59,27 @@ describe("nowLineIndex", () => {
     expect(nowLineIndex([allDay, ev("p", at(9), at(10))], now)).toBe(2);
     expect(nowLineIndex([allDay, ev("u", at(18), at(19))], now)).toBe(1);
     expect(nowLineIndex([allDay], now)).toBeNull();
+  });
+});
+
+describe("meetings", () => {
+  it("names the video call service", () => {
+    expect(meetingProvider("https://meet.google.com/abc-defg-hij")).toBe("Google Meet");
+    expect(meetingProvider("https://acme.zoom.us/j/123")).toBe("Zoom");
+    expect(meetingProvider("https://teams.microsoft.com/l/meetup-join/x")).toBe("Teams");
+    expect(meetingProvider("https://notzoom.us/j/1")).toBeNull();
+    expect(meetingProvider("not a url")).toBeNull();
+  });
+
+  it("says when it starts", () => {
+    const t = new Date(2026, 11, 27, 10, 0).getTime();
+    const start = new Date(t);
+    const end = new Date(t + 30 * 60_000);
+    expect(meetingWhen(start, end, t - 12 * 60_000)).toBe("Starts in 12 min");
+    expect(meetingWhen(start, end, t - 30_000)).toBe("Starts in 1 min");
+    expect(meetingWhen(start, end, t + 20_000)).toBe("Starting now");
+    expect(meetingWhen(start, end, t + 5 * 60_000)).toBe("Started 5 min ago");
+    expect(meetingWhen(start, end, t + 30 * 60_000)).toBe("Ended");
+    expect(meetingWhen(start, end, t - 2 * 24 * 3600_000)).toBeNull();
   });
 });

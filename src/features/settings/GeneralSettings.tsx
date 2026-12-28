@@ -208,6 +208,22 @@ export function GeneralSettings() {
         >
           <Toggle label="Sender logos" checked={settings.senderLogos} onChange={(v) => set("senderLogos", v)} />
         </SettingsRow>
+        <SettingsRow
+          label="Undo send"
+          description="A sent message waits this long before it leaves, so you can take it back. Replies and forwards too."
+        >
+          <Segmented
+            label="Undo send"
+            value={String(settings.undoSendSeconds ?? 10)}
+            onChange={(v) => set("undoSendSeconds", Number(v))}
+            options={[
+              { value: "0", label: "Off" },
+              { value: "5", label: "5 s" },
+              { value: "10", label: "10 s" },
+              { value: "20", label: "20 s" },
+            ]}
+          />
+        </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup title="Calendar">
@@ -252,6 +268,16 @@ export function GeneralSettings() {
             label="Dim past events"
             checked={settings.dimPastEvents}
             onChange={(v) => set("dimPastEvents", v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label="Countdown in the menu bar"
+          description="Shows the next meeting next to Snail's menu bar icon during its last hour, like “Standup · 12 min”."
+        >
+          <Toggle
+            label="Countdown in the menu bar"
+            checked={settings.menuBarCountdown ?? true}
+            onChange={(v) => set("menuBarCountdown", v)}
           />
         </SettingsRow>
       </SettingsGroup>

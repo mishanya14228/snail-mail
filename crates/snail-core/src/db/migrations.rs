@@ -268,6 +268,15 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX mcp_activity_at ON mcp_activity(at);
     "#,
+    // 6: senders the user unsubscribed from, so their mail shows "Unsubscribed".
+    r#"
+    CREATE TABLE unsubscribed (
+        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        email      TEXT NOT NULL,
+        at         INTEGER NOT NULL,
+        PRIMARY KEY (account_id, email)
+    ) WITHOUT ROWID;
+    "#,
 ];
 
 pub fn run(conn: &mut Connection) -> Result<()> {
