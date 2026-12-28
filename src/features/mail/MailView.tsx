@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePaletteCommands, type PaletteCommand } from "@/lib/commands";
 import { CommandPalette } from "@/features/command/CommandPalette";
-import { useHotkeys } from "@/lib/hotkeys";
+import { shortcutKey, useHotkeys } from "@/lib/hotkeys";
 import { useAccounts } from "@/lib/queries";
 import { NoAccounts } from "@/features/settings/NoAccounts";
 import { useUi } from "@/lib/store";
@@ -118,7 +118,7 @@ function useMailHotkeys() {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === "z" && !isTyping(e.target)) {
+      if (e.metaKey && !e.shiftKey && shortcutKey(e) === "z" && !isTyping(e.target)) {
         e.preventDefault();
         undoLast();
       }

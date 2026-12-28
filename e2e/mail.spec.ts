@@ -322,3 +322,14 @@ test("hovering a link in an email shows where it goes", async ({ page }) => {
   await page.getByTestId("thread-subject").hover();
   await expect(preview).toHaveCount(0);
 });
+
+test("shortcuts work on a Russian keyboard layout", async ({ page }) => {
+  await row(page, "Calendar sync drops events").click();
+  // On the Russian layout the key labelled P types "з".
+  await page.evaluate(() =>
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "з", code: "KeyP", bubbles: true })),
+  );
+  await expect(
+    page.getByTestId("pinned-shelf").getByTestId("pinned-card").filter({ hasText: "Calendar sync drops events" }),
+  ).toBeVisible();
+});

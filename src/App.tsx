@@ -18,6 +18,7 @@ import { openCalendarEvent } from "@/features/calendar/navigation";
 import { openMailThread, openUnifiedInbox } from "@/features/mail/navigation";
 import { openMailto } from "@/features/mail/compose";
 import type { OpenTarget } from "@/lib/types";
+import { shortcutKey } from "@/lib/hotkeys";
 
 /** A notification was clicked: show what it was about. */
 function openTarget(target: OpenTarget) {
@@ -63,16 +64,17 @@ export default function App() {
         if (e.key === "Escape" && useUi.getState().mode === "settings") closeSettings();
         return;
       }
-      if (e.key === ",") {
+      const key = shortcutKey(e);
+      if (key === ",") {
         e.preventDefault();
         openSettings();
-      } else if (e.key === "1") {
+      } else if (key === "1") {
         e.preventDefault();
         setMode("mail");
-      } else if (e.key === "2") {
+      } else if (key === "2") {
         e.preventDefault();
         setMode("calendar");
-      } else if (e.key === "3") {
+      } else if (key === "3") {
         e.preventDefault();
         setMode("pages");
       }
