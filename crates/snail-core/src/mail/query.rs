@@ -165,7 +165,9 @@ pub fn thread_detail(c: &Connection, thread_id: i64, mailbox: Option<&Mailbox>) 
                 m.reply_to_json, m.subject, m.date, m.snippet, m.seen, m.flagged, m.draft, m.has_attachments,
                 m.message_id,
                 (SELECT group_concat(DISTINCT f.role) FROM message_locations l JOIN folders f ON f.id = l.folder_id
-                 WHERE l.message_id = m.id AND f.role IS NOT NULL)
+                 WHERE l.message_id = m.id AND f.role IS NOT NULL),
+                m.list_unsubscribe IS NOT NULL AND m.list_unsubscribe != '',
+                EXISTS (SELECT 1 FROM unsubscribed u WHERE u.account_id = m.account_id AND u.email = lower(m.from_email))
          FROM messages m WHERE m.thread_id = ?1 ORDER BY m.date, m.id",
     )?;
     let all: Vec<MessageView> = stmt
@@ -197,6 +199,8 @@ pub fn thread_detail(c: &Connection, thread_id: i64, mailbox: Option<&Mailbox>) 
                     .filter_map(FolderRole::parse)
                     .collect(),
                 message_id: r.get(16)?,
+                can_unsubscribe: r.get(18)?,
+                unsubscribed: r.get(19)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;

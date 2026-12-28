@@ -298,6 +298,18 @@ impl Core {
             .await
     }
 
+    /// Meetings that are on now or start within `hours`, soonest first: timed, not declined,
+    /// and not focus time, out of office or a working location. Read from the cache only.
+    pub async fn upcoming_events(&self, hours: i64) -> Result<Vec<EventInstance>> {
+        let now = jiff::Timestamp::now().as_second();
+        let end = now + hours * 3600;
+        let all = self.db.read(move |c| store::events_in_range(c, now, end, "", "")).await?;
+        Ok(all
+            .into_iter()
+            .filter(|e| !e.all_day && e.event_type == "default" && e.self_response.as_deref() != Some("declined"))
+            .collect())
+    }
+
     /// Synced events whose title contains `query` (any case), in visible calendars, by start.
     /// Only what is cached is searched: the synced window plus any range the user has opened.
     pub async fn search_events(&self, query: &str) -> Result<Vec<EventInstance>> {

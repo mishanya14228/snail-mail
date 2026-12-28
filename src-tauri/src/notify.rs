@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 use snail_core::events::{NewMailItem, ReminderAlert};
 use tauri::{AppHandle, Emitter};
-use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_notification::{Action, ActionType, NotificationExt};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::window;
 
@@ -17,6 +18,10 @@ pub const OPEN_EVENT: &str = "snail://open";
 
 /// More new messages than this at once are summarised in one notification.
 const MAX_INDIVIDUAL: usize = 3;
+
+/// The action type of reminders for events with a video call: a "Join" button.
+const JOIN_TYPE: &str = "event-join";
+const JOIN_ACTION: &str = "join";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -36,14 +41,36 @@ pub struct NotificationRouter {
     app: AppHandle,
     next_id: AtomicI32,
     targets: Arc<Mutex<HashMap<i32, OpenTarget>>>,
+    /// Video call links of shown reminders, for their Join button.
+    joins: Arc<Mutex<HashMap<i32, String>>>,
 }
 
 impl NotificationRouter {
     pub fn new(app: &AppHandle) -> Self {
         let targets: Arc<Mutex<HashMap<i32, OpenTarget>>> = Arc::default();
+        let joins: Arc<Mutex<HashMap<i32, String>>> = Arc::default();
         let click_targets = Arc::clone(&targets);
+        let click_joins = Arc::clone(&joins);
         let click_app = app.clone();
+        let join = Action::builder(JOIN_ACTION, "Join").build();
+        if let Err(e) = app
+            .notification()
+            .register_action_types(vec![ActionType::builder(JOIN_TYPE).actions(vec![join]).build()])
+        {
+            tracing::warn!("couldn't add the Join button to reminders: {e}");
+        }
         let _ = app.notification().on_action(move |performed| {
+            if performed.action_id() == JOIN_ACTION {
+                let url = performed
+                    .notification()
+                    .and_then(|n| click_joins.lock().ok()?.remove(&n.id()));
+                if let Some(url) = url
+                    && let Err(e) = click_app.opener().open_url(url, None::<&str>)
+                {
+                    tracing::warn!("couldn't open the video call: {e}");
+                }
+                return;
+            }
             if performed.action_id() != "tap" {
                 return;
             }
@@ -56,11 +83,16 @@ impl NotificationRouter {
                 let _ = click_app.emit(OPEN_EVENT, &target);
             }
         });
-        Self { app: app.clone(), next_id: AtomicI32::new(1), targets }
+        Self { app: app.clone(), next_id: AtomicI32::new(1), targets, joins }
     }
 
     /// `sound` is a setting value: "default", "none" or a macOS system sound name.
     fn show(&self, title: &str, body: &str, target: OpenTarget, sound: &str) -> i32 {
+        self.show_with(title, body, target, sound, None)
+    }
+
+    /// Like `show`; with `join`, the notification gets a Join button that opens that link.
+    fn show_with(&self, title: &str, body: &str, target: OpenTarget, sound: &str, join: Option<String>) -> i32 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         if let Ok(mut map) = self.targets.lock() {
             // Keep the table bounded; old notifications have long left the screen.
@@ -70,6 +102,15 @@ impl NotificationRouter {
             map.insert(id, target);
         }
         let mut builder = self.app.notification().builder().id(id).title(title).body(body);
+        if let Some(url) = join {
+            if let Ok(mut map) = self.joins.lock() {
+                if map.len() > 200 {
+                    map.clear();
+                }
+                map.insert(id, url);
+            }
+            builder = builder.action_type_id(JOIN_TYPE);
+        }
         match sound {
             "none" | "" => {}
             // The constant macOS (NSUserNotification) reads as "play the default sound".
@@ -126,7 +167,8 @@ impl NotificationRouter {
             body.push_str(" · video call");
         }
         let title = if alert.title.is_empty() { "(No title)" } else { &alert.title };
-        self.show(
+        let join = alert.conference_url.clone().filter(|u| u.starts_with("https://"));
+        self.show_with(
             title,
             &body,
             OpenTarget::Event {
@@ -135,6 +177,7 @@ impl NotificationRouter {
                 start: alert.start.clone(),
             },
             sound,
+            join,
         );
     }
 

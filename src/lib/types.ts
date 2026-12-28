@@ -162,6 +162,21 @@ export interface MessageView {
   hasAttachments: boolean;
   roles: FolderRole[];
   messageId: string | null;
+  /** The sender offers a way to unsubscribe (a List-Unsubscribe header). */
+  canUnsubscribe: boolean;
+  /** The user has unsubscribed from this sender. */
+  unsubscribed: boolean;
+}
+
+/** How unsubscribing from a sender works, for the confirm dialog. */
+export interface UnsubscribeInfo {
+  kind: "oneClick" | "mailto" | "web";
+  /** The sender's name for the list. */
+  list: string;
+  /** The host a request or page goes to, or the address an email goes to. */
+  target: string;
+  /** The user's address the message came to. */
+  accountEmail: string;
 }
 
 export interface ThreadDetail {
@@ -208,6 +223,16 @@ export interface OutgoingAttachment {
   mimeType: string;
   path: string | null;
   dataBase64: string | null;
+}
+
+/** A person to suggest while typing a recipient, from the user's own mail. */
+export interface AddressSuggestion {
+  name: string | null;
+  email: string;
+  /** The user has written to this address. */
+  sent: boolean;
+  /** Unix seconds of the newest message with them. */
+  lastDate: number;
 }
 
 export interface OutgoingMessage {
@@ -355,6 +380,10 @@ export interface AppSettings {
   dimPastEvents: boolean;
   /** Show the logo a sender's domain publishes in place of initials. */
   senderLogos: boolean;
+  /** Seconds a sent message waits, and can be undone, before it leaves: 0, 5, 10 or 20. */
+  undoSendSeconds: number;
+  /** Show the next meeting's countdown ("Standup · 12 min") next to the menu bar icon. */
+  menuBarCountdown: boolean;
 }
 
 export interface SenderLogo {

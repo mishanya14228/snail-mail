@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { api, errorMessage, isTauri } from "@/lib/ipc";
-import { useAccounts } from "@/lib/queries";
+import { useAccounts, useSettings } from "@/lib/queries";
 import { useUi } from "@/lib/store";
 import type { Account, Address, OutgoingAttachment, OutgoingMessage } from "@/lib/types";
 import { Button, IconButton, Kbd } from "@/components/ui";
@@ -27,6 +27,7 @@ import { useComposer, type ComposerInit } from "./compose";
 import { formatSize } from "./format";
 import { mailboxAccount, useFolders } from "./queries";
 import { RecipientInput, type RecipientInputHandle } from "./RecipientInput";
+import { sendLater } from "./sendQueue";
 import { useMail } from "./store";
 
 const TITLES: Record<ComposerInit["mode"], string> = {
@@ -127,6 +128,7 @@ function Toolbar({ editor }: { editor: Editor | null }) {
 
 function ComposerPanel({ init }: { init: ComposerInit }) {
   const qc = useQueryClient();
+  const settings = useSettings();
   const close = useComposer((s) => s.close);
   const { data: accounts } = useAccounts();
   const { data: folders } = useFolders();
@@ -254,6 +256,18 @@ function ComposerPanel({ init }: { init: ComposerInit }) {
       return;
     }
     setSending(true);
+    const delay = settings.data?.undoSendSeconds ?? 10;
+    if (delay > 0) {
+      // Saved as a draft first, so Undo can reopen it and nothing is lost if Snail quits meanwhile.
+      const id = await saveDraft();
+      if (id) {
+        close();
+        const first = all[0];
+        const label = all.length > 1 ? `${first.name || first.email} and ${all.length - 1} more` : first.name || first.email;
+        sendLater(qc, { ...msg, draftId: id }, label, delay);
+        return;
+      }
+    }
     try {
       await api.mail.send(msg);
       close();

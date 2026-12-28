@@ -56,6 +56,8 @@ let settings: AppSettings = {
   showDeclined: true,
   dimPastEvents: true,
   senderLogos: true,
+  undoSendSeconds: 10,
+  menuBarCountdown: true,
 };
 
 let googleClient: GoogleClientInfo | null = null;
